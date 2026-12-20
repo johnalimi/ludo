@@ -79,6 +79,7 @@ input.txt:focus{border-color:var(--acc);outline:0}
 .seg button{flex:1;min-height:46px;border-radius:12px;font-weight:700;color:var(--mut);font-size:16px;line-height:1.1;padding:4px 6px}
 .seg button.on{background:var(--card2);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.25)}
 .seg.ro button{pointer-events:none}
+.seg small{display:block;font-size:13px;font-weight:600;opacity:.8}
 .hint{color:var(--mut);text-align:center;margin:0;font-size:15px}
 /* game */
 #game{gap:8px;padding-top:calc(env(safe-area-inset-top) + 6px)}
@@ -111,18 +112,22 @@ border:2px solid #fff;box-shadow:0 2px 0 rgba(0,0,0,.3),0 3px 6px rgba(0,0,0,.35
 @keyframes can{from{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--c),0 3px 8px rgba(0,0,0,.4)}to{box-shadow:0 0 0 3px #fff,0 0 0 9px color-mix(in srgb,var(--c) 55%,transparent),0 3px 8px rgba(0,0,0,.4);transform:translate(-50%,-56%) scale(calc(var(--s,1) * 1.12))}}
 .tok.home{--s:.62}
 .act{display:flex;align-items:center;gap:16px;width:var(--bw);margin:2px 0 auto}
-.dice{width:84px;height:84px;flex:none;border-radius:22px;background:#fff;box-shadow:0 5px 0 color-mix(in srgb,var(--c,#888) 75%,#000),0 0 0 4px var(--c,#888),0 10px 24px rgba(0,0,0,.4);
-display:grid;place-items:center;transition:transform .15s,box-shadow .3s,opacity .3s}
-.dice:disabled{opacity:.55;cursor:default}
-.dice.ready{animation:ready 1s ease-in-out infinite}
+.dicebox{display:flex;gap:10px;flex:none}
+.die{width:70px;height:70px;flex:none;border-radius:19px;background:#fff;box-shadow:0 5px 0 color-mix(in srgb,var(--c,#888) 75%,#000),0 0 0 4px var(--c,#888),0 10px 24px rgba(0,0,0,.4);
+display:grid;place-items:center;transition:transform .2s,box-shadow .3s,opacity .3s}
+.die:disabled{cursor:default}
+.dicebox.idle .die{opacity:.55}
+.dicebox.ready .die{animation:ready 1s ease-in-out infinite}.dicebox.ready .die+.die{animation-delay:.18s}
 @keyframes ready{50%{transform:translateY(-5px) rotate(-4deg)}}
-.dice.rolling{animation:roll .5s linear}
+.die.rolling{animation:roll .5s linear}.die.rolling+.die.rolling{animation-direction:reverse}
 @keyframes roll{0%{transform:rotate(0) scale(1)}30%{transform:rotate(140deg) scale(.86)}60%{transform:rotate(250deg) scale(1.08)}100%{transform:rotate(360deg) scale(1)}}
-.face{width:62px;height:62px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:4px}
-.face i{width:13px;height:13px;border-radius:50%;background:#16232a;place-self:center;visibility:hidden;box-shadow:inset 0 2px 2px rgba(0,0,0,.5)}
+.die.used{opacity:.28;transform:scale(.86)}
+.die.sel{transform:translateY(-6px);box-shadow:0 5px 0 color-mix(in srgb,var(--c,#888) 75%,#000),0 0 0 4px var(--c,#888),0 0 0 8px #fff,0 12px 26px rgba(0,0,0,.45)}
+.face{width:54px;height:54px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:4px}
+.face i{width:11px;height:11px;border-radius:50%;background:#16232a;place-self:center;visibility:hidden;box-shadow:inset 0 2px 2px rgba(0,0,0,.5)}
 .face i.on{visibility:visible}
-.face.q{display:grid;place-items:center;font-size:40px;font-weight:800;color:#9aa9ae;grid-template:1fr/1fr}
-.status{flex:1;font-size:20px;font-weight:700;line-height:1.2}
+.face.q{display:grid;place-items:center;font-size:34px;font-weight:800;color:#9aa9ae;grid-template:1fr/1fr}
+.status{flex:1;font-size:19px;font-weight:700;line-height:1.2}
 .status small{display:block;font-size:15px;font-weight:600;color:var(--mut);margin-top:2px}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translate(-50%,-20px);opacity:0;background:#fff;color:#14232b;padding:10px 18px;border-radius:999px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:all .3s;z-index:30;max-width:92vw;text-align:center;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -172,7 +177,8 @@ display:grid;place-items:center;transition:transform .15s,box-shadow .3s,opacity
     <h3>Players</h3>
     <ul id="lPlayers" class="plist"></ul>
     <div class="row wrap" id="hostTools"><button id="bAddLocal" class="btn small">+ Player on this phone</button><button id="bAddBot" class="btn small">+ Computer</button></div>
-    <div id="modeBox" class="seg"><button data-m="single">One colour each</button><button data-m="double">Two colours each</button></div>
+    <div id="modeBox" class="seg"><button data-m="single">Single team<small>One colour each</small></button><button data-m="double">Double team<small>Two colours each</small></button></div>
+    <div id="pairBox" class="seg"><button data-p="diagonal">Diagonal<small>Opposite corners</small></button><button data-p="adjacent">Side by side<small>Next to each other</small></button></div>
     <button id="bStart" class="btn pri big">Start game</button>
     <p id="lHint" class="hint"></p>
   </div>
@@ -188,7 +194,7 @@ display:grid;place-items:center;transition:transform .15s,box-shadow .3s,opacity
   <div class="boardWrap"><div class="board" id="board"><div id="bsvg"></div><div id="toks"></div></div></div>
   <div class="chips" id="chipsBot"><div class="chip" data-c="3"></div><div class="chip r" data-c="2"></div></div>
   <div class="act">
-    <button id="dice" class="dice" aria-label="Roll the dice"><div class="face q" id="face">?</div></button>
+    <div class="dicebox" id="dice"><button class="die" data-k="0" aria-label="First die"><div class="face q">?</div></button><button class="die" data-k="1" aria-label="Second die"><div class="face q">?</div></button></div>
     <div class="status" id="status" aria-live="polite"></div>
   </div>
   <div class="toast" id="toast"></div>
@@ -294,7 +300,7 @@ const conns=new Map();
 let netState='mid';
 const isMine=pid=>{if(!G)return false;if(role==='guest')return pid===myPid;const p=G.players.find(x=>x.id===pid);return!!p&&(p.kind==='host'||p.kind==='local')};
 const pname=(g,pid)=>(g.players.find(p=>p.id===pid)||{}).name||'Player';
-const seatsFor=(n,mode)=>n===2?(mode==='double'?[[0,2],[1,3]]:[[0],[2]]):n===3?[[0],[1],[2]]:[[0],[1],[2],[3]];
+const seatsFor=(n,mode,pair)=>n===2?(mode==='double'?(pair==='adjacent'?[[0,1],[2,3]]:[[0,2],[1,3]]):[[0],[2]]):n===3?[[0],[1],[2]]:[[0],[1],[2],[3]];
 const seatDone=(g,s)=>g.tokens[s].every(p=>p===56);
 const seatsOf=(g,pid)=>[0,1,2,3].filter(s=>g.seatOwner[s]===pid);
 const playerDone=(g,pid)=>{const ss=seatsOf(g,pid);return ss.length>0&&ss.every(s=>seatDone(g,s))};
@@ -309,66 +315,76 @@ function commit(){
   applyState(clone(G));
 }
 function say(m){G.msg=m;G.msgId=(G.msgId||0)+1}
-function legal(){const s=G.turn,d=G.dice,o=[];G.tokens[s].forEach((p,i)=>{if(p<0){if(d===6)o.push(i)}else if(p+d<=56)o.push(i)});return o}
+const opts=(g,s,v)=>{const o=[];g.tokens[s].forEach((p,i)=>{if(p<0){if(v===6)o.push(i)}else if(p+v<=56)o.push(i)});return o};
+function refreshMoves(){G.moves=G.dice.map((v,k)=>G.used[k]?[]:opts(G,G.turn,v))}
+const liveDice=g=>[0,1].filter(k=>g.moves&&g.moves[k]&&g.moves[k].length);
+const isDbl6=g=>Array.isArray(g.dice)&&g.dice[0]===6&&g.dice[1]===6;
+// the one obvious move, if there is no real choice to make
+function autoPick(g){const live=liveDice(g);if(!live.length)return null;
+  if(live.length===2&&g.dice[0]!==g.dice[1])return null;
+  const k=live[0];return new Set(g.moves[k].map(i=>g.tokens[g.turn][i])).size===1?[k,g.moves[k][0]]:null}
 const isBotTurn=()=>{const p=G.players.find(x=>x.id===G.seatOwner[G.turn]);return!!p&&p.kind==='bot'};
 function botCheck(){if(G.phase==='play'&&isBotTurn()&&!G.rolled)later(900,doRoll)}
 function act(pid,a){
   if(!G||G.phase!=='play'||G.seatOwner[G.turn]!==pid)return;
   if(a.t==='roll'&&!G.rolled)doRoll();
-  else if(a.t==='move'&&G.rolled&&G.moves.includes(a.tok))doMove(a.tok);
+  else if(a.t==='move'&&G.rolled)doMove(+a.die,+a.tok);
+}
+function proceed(){
+  if(!liveDice(G).length){
+    if(isDbl6(G)&&!seatDone(G,G.turn)){G.rolled=false;G.again=true;G.moves=[[],[]];commit();botCheck();return}
+    commit();later(G.used.some(Boolean)?350:1500,nextTurn);return;
+  }
+  commit();
+  if(isBotTurn()){later(950,()=>{const m=botPick();doMove(m[0],m[1])});return}
+  const a=autoPick(G);if(a)later(800,()=>doMove(a[0],a[1]));
 }
 function doRoll(){
   clearTimeout(T);if(G.phase!=='play'||G.rolled)return;
-  const s=G.turn,d=d6(),who=pname(G,G.seatOwner[s]);
-  G.dice=d;G.rolled=true;G.rollId=(G.rollId||0)+1;G.sixes=d===6?(G.sixes||0)+1:0;G.moves=[];
-  if(G.sixes===3){say(`${who} rolled three 6s in a row — turn passes`);commit();later(1500,nextTurn);return}
-  G.moves=legal();
-  if(!G.moves.length){commit();later(1300,nextTurn);return}
-  commit();
-  const distinct=new Set(G.moves.map(i=>G.tokens[s][i]));
-  if(isBotTurn())later(1000,()=>doMove(botPick()));
-  else if(distinct.size===1)later(800,()=>doMove(G.moves[0]));
+  G.dice=Array.isArray(window.__rig)&&window.__rig.length>1?window.__rig.splice(0,2):[d6(),d6()];G.used=[false,false];G.rolled=true;G.again=false;G.rollId=(G.rollId||0)+1;
+  if(isDbl6(G))say(`Double six! ${pname(G,G.seatOwner[G.turn])} rolls again after moving`);
+  refreshMoves();proceed();
 }
-function doMove(tok){
-  clearTimeout(T);if(G.phase!=='play'||!G.rolled||!G.moves.includes(tok))return;
-  const s=G.turn,d=G.dice,from=G.tokens[s][tok],to=from<0?0:from+d,pid=G.seatOwner[s],who=pname(G,pid);
-  G.tokens[s][tok]=to;const cap=[];
+function doMove(k,tok){
+  clearTimeout(T);if(G.phase!=='play'||!G.rolled||!(k===0||k===1)||!G.moves[k].includes(tok))return;
+  const s=G.turn,v=G.dice[k],from=G.tokens[s][tok],to=from<0?0:from+v,pid=G.seatOwner[s],who=pname(G,pid);
+  G.tokens[s][tok]=to;G.used[k]=true;const cap=[];
   if(to<=50){const a=absIdx(s,to);if(!SAFE.has(a))for(let o=0;o<4;o++){if(G.seatOwner[o]==null||G.seatOwner[o]===pid)continue;
     G.tokens[o].forEach((q,j)=>{if(q>=0&&q<=50&&absIdx(o,q)===a){cap.push([o,j,q]);G.tokens[o][j]=-1}})}}
   G.moveId=(G.moveId||0)+1;G.last={id:G.moveId,s,tok,from,to,cap};
-  G.rolled=false;G.moves=[];
-  if(cap.length){const names=[...new Set(cap.map(c=>pname(G,G.seatOwner[c[0]])))].join(' and ');say(`${who} captured ${names}! Roll again`)}
-  else if(to===56)say(`${who} got a ${CNAME[s].toLowerCase()} token home! Roll again`);
+  if(cap.length){const names=[...new Set(cap.map(c=>pname(G,G.seatOwner[c[0]])))].join(' and ');say(`${who} captured ${names}!`)}
+  else if(to===56)say(`${who} got a ${CNAME[s].toLowerCase()} token home!`);
   if(playerDone(G,pid)&&!G.finished.includes(pid)){G.finished.push(pid);if(G.players.length>2)say(`${who} finished!`)}
   const left=G.players.filter(p=>seatsOf(G,p.id).length&&!G.finished.includes(p.id));
-  if(left.length<=1){left.forEach(p=>G.finished.push(p.id));G.phase='over';G.turn=-1;commit();return}
-  const bonus=(d===6||cap.length||to===56)&&!seatDone(G,s);
-  if(bonus){commit();botCheck()}else nextTurn();
+  if(left.length<=1){left.forEach(p=>G.finished.push(p.id));G.phase='over';G.turn=-1;G.moves=[[],[]];commit();return}
+  if(seatDone(G,s)){G.moves=[[],[]];commit();later(350,nextTurn);return}
+  refreshMoves();proceed();
 }
 function nextTurn(){
   clearTimeout(T);if(G.phase!=='play')return;
   let s=G.turn;for(let k=0;k<4;k++){s=(s+1)%4;const o=G.seatOwner[s];if(o!=null&&!G.finished.includes(o)&&!seatDone(G,s))break}
-  G.turn=s;G.sixes=0;G.rolled=false;G.moves=[];commit();botCheck();
+  G.turn=s;G.rolled=false;G.again=false;G.used=[false,false];G.moves=[[],[]];commit();botCheck();
 }
 function threatAt(s,a){const pid=G.seatOwner[s];let n=0;for(let o=0;o<4;o++){if(G.seatOwner[o]==null||G.seatOwner[o]===pid)continue;
-  G.tokens[o].forEach(q=>{if(q<0){if(a===START[o])n+=.5;return}if(q>50)return;const dist=(a-absIdx(o,q)+52)%52;if(dist>=1&&dist<=6&&q+dist<=50)n++})}return n}
+  G.tokens[o].forEach(q=>{if(q<0){if(a===START[o])n+=.5;return}if(q>50)return;const dist=(a-absIdx(o,q)+52)%52;if(dist>=1&&dist<=12&&q+dist<=50)n+=dist<=6?1:.4})}return n}
 function botPick(){
-  const s=G.turn,d=G.dice,pid=G.seatOwner[s];let best=G.moves[0],bs=-1e9;
-  for(const i of G.moves){const from=G.tokens[s][i],to=from<0?0:from+d;let sc=to*.4;
+  const s=G.turn,pid=G.seatOwner[s];let best=null,bs=-1e9;
+  for(const k of liveDice(G))for(const i of G.moves[k]){const d=G.dice[k],from=G.tokens[s][i],to=from<0?0:from+d;let sc=to*.4;
     if(to===56)sc+=70;if(from<0)sc+=45;if(to>50&&from<=50)sc+=30;
     if(to<=50){const a=absIdx(s,to);
       for(let o=0;o<4;o++)if(G.seatOwner[o]!=null&&G.seatOwner[o]!==pid)G.tokens[o].forEach(q=>{if(q>=0&&q<=50&&absIdx(o,q)===a&&!SAFE.has(a))sc+=120});
       sc+=SAFE.has(a)?18:-28*threatAt(s,a)}
     if(from>=0&&from<=50){const a=absIdx(s,from);if(!SAFE.has(a))sc+=22*threatAt(s,a)}
-    sc+=Math.random()*3;if(sc>bs){bs=sc;best=i}}
+    if(from<0&&liveDice(G).length===2)sc+=10; // use the 6 to come out first, keep the other die
+    sc+=Math.random()*3;if(sc>bs){bs=sc;best=[k,i]}}
   return best;
 }
 function startGame(){
-  const n=G.players.length;if(n<2)return;const by=seatsFor(n,G.mode);
+  const n=G.players.length;if(n<2)return;const by=seatsFor(n,G.mode,G.pair);
   G.seatOwner=[null,null,null,null];G.players.forEach((p,k)=>by[k].forEach(s=>G.seatOwner[s]=p.id));
   G.tokens=[0,1,2,3].map(()=>[-1,-1,-1,-1]);
   const occ=[0,1,2,3].filter(s=>G.seatOwner[s]!=null);
-  Object.assign(G,{phase:'play',gid:(G.gid||0)+1,turn:occ[d6()%occ.length],dice:null,rolled:false,moves:[],sixes:0,last:null,finished:[]});
+  Object.assign(G,{phase:'play',gid:(G.gid||0)+1,turn:occ[d6()%occ.length],dice:null,used:[false,false],rolled:false,moves:[[],[]],last:null,finished:[]});
   say(`${pname(G,G.seatOwner[G.turn])} goes first`);commit();botCheck();
 }
 
@@ -376,12 +392,11 @@ function startGame(){
 function hostBegin(resume){
   role='host';
   if(resume){code=resume.code;G=resume.G;G.players.forEach(p=>{if(p.kind==='remote')p.on=false})}
-  else{code=newCode();G={code,phase:'lobby',mode:'single',players:[{id:myPid,name:myName(),kind:'host',on:true}],v:0,msgId:0}}
+  else{code=newCode();G={code,phase:'lobby',players:[{id:myPid,name:myName(),kind:'host',on:true}],mode:'single',pair:'diagonal',v:0,msgId:0}}
   G.code=code;applyState(clone(G));hostPeer(0,!!resume);
   if(resume&&G.phase==='play'){
-    if(!G.rolled)botCheck();
-    else if(!G.moves.length)later(1200,nextTurn);
-    else if(isBotTurn()||new Set(G.moves.map(i=>G.tokens[G.turn][i])).size===1)later(1000,()=>doMove(isBotTurn()?botPick():G.moves[0]));
+    if(!Array.isArray(G.dice)){G.dice=null;G.rolled=false;G.used=[false,false];G.moves=[[],[]]}
+    if(!G.rolled)botCheck();else{refreshMoves();proceed()}
   }
 }
 function hostPeer(tries,resuming){
@@ -506,22 +521,25 @@ $('bAddBot').onclick=()=>{if(role!=='host'||G.players.length>=4)return;const use
 $('bAddLocal').onclick=async()=>{if(role!=='host'||G.players.length>=4)return;const r=await ask({title:'Add a player on this phone',text:'You will pass the phone to them on their turn.',input:'',buttons:[{label:'Add',cls:'pri',val:1},{label:'Cancel',val:0}]});
   if(!r||!r.v)return;const nm=cleanName(r.text)||'Player '+(G.players.length+1);G.players.push({id:'l'+Math.random().toString(36).slice(2,8),name:nm,kind:'local',on:true});commit()};
 $('modeBox').onclick=e=>{const b=e.target.closest('button');if(!b||role!=='host')return;G.mode=b.dataset.m;commit()};
+$('pairBox').onclick=e=>{const b=e.target.closest('button');if(!b||role!=='host')return;G.pair=b.dataset.p;commit()};
 $('bStart').onclick=()=>{if(role==='host')startGame()};
 $('lPlayers').onclick=e=>{const b=e.target.closest('.rm');if(!b||role!=='host')return;const id=b.dataset.id;const c=conns.get(id);if(c){try{c.send({t:'full',why:'full'})}catch{}try{c.close()}catch{}conns.delete(id)}G.players=G.players.filter(p=>p.id!==id);commit()};
 function renderLobbyShell(){
   $('lCode').textContent=code||'····';$('lTitle').textContent=role==='host'?'Your game':'Joining game';
   $('hostTools').hidden=role!=='host';$('bStart').hidden=role!=='host';$('shareRow').hidden=role!=='host';
-  $('lPlayers').innerHTML='';$('modeBox').hidden=true;$('lHint').textContent=role==='guest'?'Connecting to the host…':'';
+  $('lPlayers').innerHTML='';$('modeBox').hidden=true;$('pairBox').hidden=true;$('lHint').textContent=role==='guest'?'Connecting to the host…':'';
 }
 function renderLobby(g){
   renderLobbyShell();
-  const n=g.players.length,by=seatsFor(Math.max(n,2),g.mode);
+  const n=g.players.length,by=seatsFor(Math.max(n,2),g.mode,g.pair);
   $('lPlayers').innerHTML=g.players.map((p,k)=>{
     const seats=n>=2?by[k]||[]:[[0]][k]||[];
     const tag=p.id===myPid?'You':p.kind==='host'?'Host':p.kind==='bot'?'Computer':p.kind==='local'?'On the host’s phone':p.on?'Joined':'Disconnected';
     return `<li><span class="sws">${seats.map(s=>`<span class="sw" style="--c:${COLS[s]}"></span>`).join('')}</span><span class="nm"><b>${esc(p.name)}</b><small>${esc(tag)}${p.kind==='host'&&p.id===myPid?' · host':''}</small></span>${role==='host'&&p.kind!=='host'?`<button class="rm" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`:''}</li>`}).join('');
   $('modeBox').hidden=n!==2;$('modeBox').classList.toggle('ro',role!=='host');
   $('modeBox').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===g.mode));
+  $('pairBox').hidden=n!==2||g.mode!=='double';$('pairBox').classList.toggle('ro',role!=='host');
+  $('pairBox').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===(g.pair||'diagonal')));
   $('bAddBot').disabled=$('bAddLocal').disabled=n>=4;
   $('bStart').disabled=n<2;$('bStart').textContent=n<2?'Waiting for a second player':'Start game';
   $('lHint').textContent=role==='host'?(n<2?'Send the invite, or share the code. Your partner opens the link on their phone.':'Up to 4 players. You can start when everyone is in.'):`Waiting for ${pname(g,g.players[0]&&g.players[0].id)} to start…`;
@@ -549,18 +567,20 @@ async function show(ng){
 function setupView(g){
   const mine=[0,1,2,3].filter(s=>g.seatOwner[s]!=null&&isMine(g.seatOwner[s]));
   const humans=new Set(mine.map(s=>g.seatOwner[s]));
-  rot=mine.length&&humans.size===1?(3-mine[0]+4)%4:3;
+  const adj=mine.length===2&&mine.find(a=>mine.includes((a+1)%4));
+  rot=mine.length&&humans.size===1?(adj!==undefined&&adj!==false?(2-adj+4)%4:(3-mine[0]+4)%4):3;
   $('board').style.transform=`rotate(${rot*90}deg)`;
   $('gCode').textContent=role==='host'&&!conns.size&&g.players.every(p=>p.kind!=='remote')?'This phone':'Game '+g.code;
   if(!(role==='host'&&g.players.every(p=>p.kind!=='remote')))$('gCode').textContent='Game '+g.code;
 }
-function setDice(v,s){const f=$('face');$('dice').style.setProperty('--c',s>=0?COLS[s]:'#888');
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const dieEls=[...document.querySelectorAll('.die')];
+function setDice(arr,s){dieEls.forEach((d,k)=>{d.style.setProperty('--c',s>=0?COLS[s]:'#888');const f=d.firstElementChild,v=arr&&arr[k];
   if(!v){f.className='face q';f.textContent='?';return}
-  const on={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[v];
-  f.className='face';f.innerHTML=[...Array(9)].map((_,k)=>`<i class="${on.includes(k)?'on':''}"></i>`).join('')}
-async function rollAnim(v,s){const d=$('dice');d.classList.remove('ready');d.classList.add('rolling');sfx.roll();
-  for(let k=0;k<7;k++){setDice(1+Math.floor(Math.random()*6),s);await sleep(65)}
-  setDice(v,s);d.classList.remove('rolling');if(v===6)sfx.six();await sleep(120)}
+  f.className='face';f.innerHTML=[...Array(9)].map((_,j)=>`<i class="${PIPS[v].includes(j)?'on':''}"></i>`).join('')})}
+async function rollAnim(arr,s){dieEls.forEach(d=>{d.classList.remove('used','sel');d.classList.add('rolling')});$('dice').classList.remove('ready','idle');sfx.roll();
+  for(let k=0;k<7;k++){setDice([1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)],s);await sleep(65)}
+  setDice(arr,s);dieEls.forEach(d=>d.classList.remove('rolling'));if(arr[0]===6&&arr[1]===6){sfx.six();buzz([40,40,40])}await sleep(120)}
 async function moveAnim(L){
   const{s,tok,from,to,cap}=L,steps=from<0?[0]:Array.from({length:to-from},(_,k)=>from+1+k),el=tokEls[s][tok];
   el.classList.remove('can');
@@ -576,13 +596,17 @@ function renderTokens(){
     if(arr.length>1){const a=n/arr.length*Math.PI*2-Math.PI/4;dx=Math.cos(a)*.22;dy=Math.sin(a)*.22;sc=.72}
     el.style.left=((x+dx)/15*100)+'%';el.style.top=((y+dy)/15*100)+'%';el.style.setProperty('--s',sc);el.style.zIndex=2+n})}
 const canAct=()=>V&&V.phase==='play'&&isMine(V.seatOwner[V.turn]);
+let selDie=0;
+function pickSel(g){const live=liveDice(g);if(!live.includes(selDie))selDie=live.length?live[0]:0;return live}
 function renderAll(){
   const g=V;renderTokens();
-  // movable highlight
-  const moving=canAct()&&g.rolled&&g.moves.length&&new Set(g.moves.map(i=>g.tokens[g.turn][i])).size>1;
-  for(let s=0;s<4;s++)for(let i=0;i<4;i++)tokEls[s][i].classList.toggle('can',!!moving&&s===g.turn&&g.moves.includes(i));
+  const live=g.phase==='play'&&g.rolled?pickSel(g):[],mine=canAct(),choosing=mine&&live.length&&!autoPick(g);
+  const movable=new Set(choosing?live.flatMap(k=>g.moves[k]):[]);
+  for(let s=0;s<4;s++)for(let i=0;i<4;i++)tokEls[s][i].classList.toggle('can',s===g.turn&&movable.has(i));
   // dice
-  setDice(g.dice,g.turn);const d=$('dice');const canRoll=canAct()&&!g.rolled;d.disabled=!canRoll;d.classList.toggle('ready',canRoll);
+  setDice(g.dice,g.turn);const canRoll=mine&&!g.rolled;
+  $('dice').classList.toggle('ready',canRoll);$('dice').classList.toggle('idle',!canRoll&&!g.rolled);
+  dieEls.forEach((d,k)=>{d.disabled=!(canRoll||choosing&&live.includes(k));d.classList.toggle('used',!!(g.rolled&&g.used&&g.used[k]));d.classList.toggle('sel',!!choosing&&live.length===2&&g.dice[0]!==g.dice[1]&&selDie===k)});
   // chips
   document.querySelectorAll('.chip').forEach(c=>{c.className='chip'+(+c.dataset.c%3===0?'':' r')+' empty';c.innerHTML=''});
   for(let s=0;s<4;s++){const pid=g.seatOwner[s];if(pid==null)continue;const c=document.querySelector(`.chip[data-c="${(s+rot)%4}"]`);const p=g.players.find(x=>x.id===pid)||{};
@@ -595,21 +619,25 @@ function renderAll(){
   const owner=g.seatOwner[g.turn],who=esc(pname(g,owner)),you=isMine(owner),multi=role==='host'&&g.players.filter(p=>p.kind==='host'||p.kind==='local').length>1;
   const nm=you?(multi?`${who}’s turn`:'Your turn'):`${who}’s turn`;
   let sub='';
-  if(you){if(!g.rolled)sub='Tap the dice to roll';else if(g.moves.length>1&&moving)sub='Tap a glowing token to move it';else sub='Moving…'}
-  else{const p=g.players.find(x=>x.id===owner);sub=p&&p.kind==='remote'&&!p.on?'Waiting for them to reconnect…':g.rolled?'Choosing a move…':'Rolling…'}
-  if(g.rolled&&!g.moves.length&&g.sixes<3)sub=`Rolled ${g.dice} — no moves`;
+  if(you){if(!g.rolled)sub=g.again?'Double six — roll again':'Tap the dice to roll';
+    else if(choosing)sub=live.length===2&&g.dice[0]!==g.dice[1]?`Move ${g.dice[selDie]}: tap a token, or tap the other die`:`Move ${g.dice[live[0]]}: tap a glowing token`;
+    else if(live.length)sub='Moving…'}
+  else{const p=g.players.find(x=>x.id===owner);sub=p&&p.kind==='remote'&&!p.on?'Waiting for them to reconnect…':g.rolled?'Choosing a move…':g.again?'Double six — rolling again…':'Rolling…'}
+  if(g.rolled&&!live.length)sub=g.used&&g.used.some(Boolean)?'No move for the other die':`Rolled ${g.dice[0]} and ${g.dice[1]}: no moves`;
   st.innerHTML=`${nm}<small>${sub}</small>`;
 }
-$('dice').onclick=()=>{if(canAct()&&!V.rolled&&!animating)send({t:'roll'})};
+$('dice').onclick=e=>{const d=e.target.closest('.die');if(!d||!V||!canAct()||animating)return;
+  if(!V.rolled){send({t:'roll'});return}
+  const k=+d.dataset.k;if(liveDice(V).includes(k)){selDie=k;renderAll()}};
 $('board').addEventListener('pointerdown',e=>{
-  if(!canAct()||!V.rolled||!V.moves.length)return;
+  if(!canAct()||!V.rolled)return;const live=pickSel(V);if(!live.length)return;
   const r=$('board').getBoundingClientRect();let x=(e.clientX-r.left)/r.width*15-7.5,y=(e.clientY-r.top)/r.height*15-7.5;
   for(let k=0;k<rot;k++)[x,y]=[y,-x];x+=7.5;y+=7.5;
   const s=V.turn;let best=-1,bd=1e9;
-  for(const i of V.moves){const p=V.tokens[s][i];const[tx,ty]=pos(s,p,i);let dd=Math.hypot(tx-x,ty-y);
+  for(const i of new Set(live.flatMap(k=>V.moves[k]))){const p=V.tokens[s][i];const[tx,ty]=pos(s,p,i);let dd=Math.hypot(tx-x,ty-y);
     if(p<0){const[bx,by]=BASE0[s];if(x>=bx&&x<=bx+6&&y>=by&&y<=by+6)dd=Math.min(dd,.5)}
     if(dd<bd){bd=dd;best=i}}
-  if(best>=0&&bd<1.6){e.preventDefault();send({t:'move',tok:best})}
+  if(best>=0&&bd<1.6){e.preventDefault();const k=V.moves[selDie].includes(best)?selDie:live.find(j=>V.moves[j].includes(best));send({t:'move',die:k,tok:best})}
 });
 
 /* ---------- menu + game over ---------- */
@@ -618,8 +646,9 @@ $('gMenu').onclick=async()=>{
   const v=await ask({title:'Menu',text:role==='guest'||conns.size?`Game code ${code}`:'',buttons:[
     ...(isHost&&V&&V.phase==='play'?[{label:'Restart this game',val:'restart'}]:[]),
     ...(isHost&&G&&G.players.some(p=>p.kind==='remote')?[{label:'Copy invite link',val:'copy'}]:[]),
-    {label:isHost?'End game':'Leave game',val:'leave'},{label:'Back to the game',cls:'pri',val:0}]});
+    {label:'House rules',val:'rules'},{label:isHost?'End game':'Leave game',val:'leave'},{label:'Back to the game',cls:'pri',val:0}]});
   if(v==='copy')copyLink();
+  if(v==='rules')await ask({title:'House rules',text:'Roll both dice once per turn and use each die on its own: two tokens, or both on one token. A 6 on either die brings a token out. Only a double six gives another roll. Land on an opponent to send them back to base, except on a star or a start square. You need the exact number to get home.',buttons:[{label:'Got it',cls:'pri',val:0}]});
   if(v==='restart'){const ok=await ask({title:'Restart?',text:'Everyone goes back to base.',buttons:[{label:'Restart',cls:'pri',val:1},{label:'Cancel',val:0}]});if(ok)startGame()}
   if(v==='leave'){const ok=await ask({title:isHost?'End the game?':'Leave the game?',text:isHost?'The game closes for everyone.':'You can rejoin later with the same code.',buttons:[{label:isHost?'End game':'Leave',cls:'pri',val:1},{label:'Cancel',val:0}]});
     if(ok){if(role==='guest'){const c=code;leave();store.set('ludo.guest',{code:c,t:Date.now()});refreshResume()}else leave()}}
