@@ -84,6 +84,7 @@ input.txt:focus{border-color:var(--acc);outline:0}
 .hint{color:var(--mut);text-align:center;margin:0;font-size:15px}
 /* game */
 #game{gap:8px;padding-top:calc(env(safe-area-inset-top) + 6px)}
+.gtop .icon{width:42px;height:42px}
 .gtop{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:600px;margin-bottom:auto}
 .pill{background:var(--card);border-radius:999px;padding:4px 14px;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;min-height:36px}
 .pill .dot{width:9px;height:9px;border-radius:50%;background:#5ee07a}
@@ -191,7 +192,7 @@ display:grid;place-items:center;transition:transform .2s,box-shadow .3s,opacity 
   <div class="gtop">
     <button class="icon" id="gMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div class="pill" id="gPill"><span class="dot" id="gDot"></span><span id="gCode"></span></div>
-    <div class="row" style="flex:none;gap:8px"><button class="icon" id="gMusic" aria-label="Background music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><button class="icon" id="gSound" aria-label="Sound on or off"></button></div>
+    <div class="row" style="flex:none;gap:8px"><button class="icon" id="gShake" aria-label="Shake to roll" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M11 18h2"/><path d="M4 8c-1 1.3-1 6.7 0 8M20 8c1 1.3 1 6.7 0 8"/></svg></button><button class="icon" id="gMusic" aria-label="Background music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><button class="icon" id="gSound" aria-label="Sound on or off"></button></div>
   </div>
   <div class="chips" id="chipsTop"><div class="chip" data-c="0"></div><div class="chip r" data-c="1"></div></div>
   <div class="boardWrap"><div class="board" id="board"><div id="bsvg"></div><div id="toks"></div></div></div>
@@ -260,6 +261,7 @@ function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext
 // Phones only allow sound to start on the END of a tap (touchend / pointerup / click), never on pointerdown.
 let unlocked=false;
 function unlock(){
+  if(typeof shakeOn!=='undefined'&&shakeOn&&!motionOK)enableMotion(true);
   const a=ac();if(!a||unlocked)return;
   try{const src=a.createBufferSource();src.buffer=a.createBuffer(1,1,22050);src.connect(a.destination);src.start(0);unlocked=a.state==='running'}catch{}
   if(unlocked&&typeof M!=='undefined'&&M.id!=='off'&&!M.playing)setTimeout(startMusic,50);
@@ -303,6 +305,29 @@ $('gMusic').onclick=async()=>{
     ...Object.entries(TRACKS).map(([id,t])=>({label:(M.id===id?'Playing: ':'')+t.name,cls:M.id===id?'pri':'',val:id})),{label:'No music',cls:M.id==='off'?'pri':'',val:'off'},{label:'Close',cls:'ghost',val:'close'}]});
   if(!v||v==='close')return;M.id=v;store.set('ludo.music',v);musicBtn();startMusic()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&M.id!=='off'&&!M.playing)setTimeout(startMusic,300)});
+
+/* ---------- shake to roll ---------- */
+let shakeOn=!!store.get('ludo.shake'),motionOK=false,lastShake=0,gotMotion=false;
+const needPerm=()=>typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function';
+const multiLocal=()=>role==='host'&&G&&G.players.filter(p=>p.kind==='host'||p.kind==='local').length>1;
+if('DeviceMotionEvent' in window&&matchMedia('(pointer:coarse)').matches)$('gShake').hidden=false;
+function onMotion(e){gotMotion=true;if(!shakeOn)return;let m;const a=e.acceleration;
+  if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);else{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;m=Math.abs(Math.hypot(g.x,g.y,g.z)-9.81)}
+  if(m<13)return;const now=Date.now();if(now-lastShake<1500)return;lastShake=now;
+  if(V&&canAct()&&!V.rolled&&!animating&&$('dlg').hidden){buzz(60);send({t:'roll'})}}
+function startMotion(){if(motionOK)return;motionOK=true;addEventListener('devicemotion',onMotion);if(V)renderAll()}
+// must run inside a tap on iPhone
+function enableMotion(quiet){
+  if(!needPerm()){startMotion();return Promise.resolve(true)}
+  let pr;try{pr=DeviceMotionEvent.requestPermission()}catch{return Promise.resolve(false)}
+  return pr.then(r=>{if(r==='granted'){startMotion();return true}if(!quiet)toast('Motion access is blocked. Close this tab, open the link again and tap Allow.',4500);return false}).catch(()=>false)}
+function shakeBtn(){$('gShake').classList.toggle('on',shakeOn)}
+shakeBtn();if(shakeOn&&!needPerm())startMotion();
+$('gShake').onclick=()=>{
+  if(shakeOn){shakeOn=false;store.set('ludo.shake',false);shakeBtn();toast('Shake to roll is off');if(V)renderAll();return}
+  enableMotion(false).then(ok=>{if(!ok)return;shakeOn=true;store.set('ludo.shake',true);shakeBtn();if(V)renderAll();
+    toast('Shake to roll is on: shake your phone on your turn',3200);
+    setTimeout(()=>{if(!gotMotion)toast('This phone isn’t sending motion data, so keep tapping the dice',4000)},2500)})};
 
 /* ---------- identity ---------- */
 let myPid=store.get('ludo.pid');if(!myPid){myPid='p'+Math.random().toString(36).slice(2,10);store.set('ludo.pid',myPid)}
@@ -696,7 +721,7 @@ function renderAll(){
   const owner=g.seatOwner[g.turn],who=esc(pname(g,owner)),you=isMine(owner),multi=role==='host'&&g.players.filter(p=>p.kind==='host'||p.kind==='local').length>1;
   const nm=you?(multi?`${who}’s turn`:'Your turn'):`${who}’s turn`;
   let sub='';
-  if(you){if(!g.rolled)sub=g.again?'Double six — roll again':'Tap the dice to roll';
+  if(you){if(!g.rolled)sub=(g.again?'Double six! ':'')+(shakeOn&&motionOK&&!multiLocal()?'Shake your phone to roll':'Tap the dice to roll');
     else if(choosing)sub=live.length===2&&g.dice[0]!==g.dice[1]?`Move ${g.dice[selDie]}: tap a token, or tap the other die`:`Move ${g.dice[live[0]]}: tap a glowing token`;
     else if(live.length)sub=g.combo?`Only one token can move: it takes the full ${g.dice[0]+g.dice[1]}`:'Moving…'}
   else{const p=g.players.find(x=>x.id===owner);sub=p&&p.kind==='remote'&&!p.on?'Waiting for them to reconnect…':g.rolled?'Choosing a move…':g.again?'Double six — rolling again…':'Rolling…'}
@@ -725,7 +750,7 @@ $('gMenu').onclick=async()=>{
     ...(isHost&&G&&G.players.some(p=>p.kind==='remote')?[{label:'Copy invite link',val:'copy'}]:[]),
     {label:'House rules',val:'rules'},{label:isHost?'End game':'Leave game',val:'leave'},{label:'Back to the game',cls:'pri',val:0}]});
   if(v==='copy')copyLink();
-  if(v==='rules')await ask({title:'House rules',text:'Roll both dice once per turn and use each die on its own: two tokens, or both on one token. A 6 on either die brings a token out. Only a double six gives another roll. Land on an opponent to send them back to base, and your token goes straight home. If only one of your tokens can move, it must take the full roll (both dice added), so it can’t stop halfway to capture. Stars and start squares are safe. You need the exact number to get home. With two colours each, you get one roll per turn and can use either die on either colour.',buttons:[{label:'Got it',cls:'pri',val:0}]});
+  if(v==='rules')await ask({title:'House rules',text:'Roll both dice once per turn (tap the dice, or turn on the shake button at the top and shake your phone) and use each die on its own: two tokens, or both on one token. A 6 on either die brings a token out. Only a double six gives another roll. Land on an opponent to send them back to base, and your token goes straight home. If only one of your tokens can move, it must take the full roll (both dice added), so it can’t stop halfway to capture. Stars and start squares are safe. You need the exact number to get home. With two colours each, you get one roll per turn and can use either die on either colour.',buttons:[{label:'Got it',cls:'pri',val:0}]});
   if(v==='restart'){const ok=await ask({title:'Restart?',text:'Everyone goes back to base.',buttons:[{label:'Restart',cls:'pri',val:1},{label:'Cancel',val:0}]});if(ok)startGame()}
   if(v==='leave'){const ok=await ask({title:isHost?'End the game?':'Leave the game?',text:isHost?'The game closes for everyone.':'You can rejoin later with the same code.',buttons:[{label:isHost?'End game':'Leave',cls:'pri',val:1},{label:'Cancel',val:0}]});
     if(ok){if(role==='guest'){const c=code;leave();store.set('ludo.guest',{code:c,t:Date.now()});refreshResume()}else leave()}}
@@ -755,7 +780,7 @@ function confetti(){
   if(m){const c=m[1].toUpperCase();$('code').value=c;try{history.replaceState(null,'',location.pathname)}catch{}
     if(cleanName($('nm').value))guestBegin(c);else{$('homeErr').textContent='Add your name, then tap Join';$('nm').focus()}}}
 
-window.__ludo={get audio(){return AC&&AC.state},get music(){return M.playing},get G(){return G},get V(){return V},get role(){return role},get code(){return code},act,send,startGame,doRoll,doMove,botPick,TRACK,pos};
+window.__ludo={get shake(){return{shakeOn,motionOK}},get audio(){return AC&&AC.state},get music(){return M.playing},get G(){return G},get V(){return V},get role(){return role},get code(){return code},act,send,startGame,doRoll,doMove,botPick,TRACK,pos};
 }
 </script>
 </body>
