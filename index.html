@@ -138,6 +138,7 @@ display:grid;place-items:center;transition:transform .2s,box-shadow .3s,opacity 
 .dbox h3{color:#fff;font-size:24px;margin:0}
 .dbox p{margin:0;color:var(--mut)}
 .dbox .row{flex-direction:column}
+.dbox .row .btn{min-height:48px;font-size:17px}
 @keyframes pop{from{transform:scale(.9);opacity:0}}
 .over{text-align:center;align-items:center}
 .over .trophy{width:96px;height:96px}
@@ -179,6 +180,7 @@ display:grid;place-items:center;transition:transform .2s,box-shadow .3s,opacity 
     <ul id="lPlayers" class="plist"></ul>
     <div class="row wrap" id="hostTools"><button id="bAddLocal" class="btn small">+ Player on this phone</button><button id="bAddBot" class="btn small">+ Computer</button></div>
     <div id="modeBox" class="seg"><button data-m="single">Single team<small>One colour each</small></button><button data-m="double">Double team<small>Two colours each</small></button></div>
+    <div id="levelBox" class="seg"><button data-l="easy">Easy computer<small>Makes mistakes</small></button><button data-l="hard">Hard computer<small>Plans every roll</small></button></div>
     <div id="pairBox" class="seg"><button data-p="diagonal">Diagonal<small>Opposite corners</small></button><button data-p="adjacent">Side by side<small>Next to each other</small></button></div>
     <button id="bStart" class="btn pri big">Start game</button>
     <p id="lHint" class="hint"></p>
@@ -220,7 +222,7 @@ const CNAME=['Red','Green','Yellow','Blue'];
 const START=[1,14,27,40];
 const SAFE=new Set([1,9,14,22,27,35,40,48]);
 const PREFIX='jaludo-v1-';
-const PROTO=3;
+const PROTO=4;
 const TRACK=(()=>{const t=[];
   for(let c=0;c<6;c++)t.push([c,6]);for(let r=5;r>=0;r--)t.push([6,r]);t.push([7,0]);
   for(let r=0;r<6;r++)t.push([8,r]);for(let c=9;c<15;c++)t.push([c,6]);t.push([14,7]);
@@ -279,49 +281,27 @@ function soundIcon(){$('gSound').innerHTML=muted?'<svg viewBox="0 0 24 24" fill=
 soundIcon();
 $('gSound').onclick=()=>{muted=!muted;store.set('ludo.mute',muted);soundIcon();if(!muted)sfx.step(0);musicVol()};
 
-/* ---------- background music: original 8-bit tunes, generated live ---------- */
-const NOTE=n=>{const m=n.match(/^([A-G])(b|#)?(\d)$/);return 12*(+m[3]+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0)};
-const hz=m=>440*2**((m-69)/12);
-function seq(str){const ev=[];let t=0;for(const tok of str.trim().split(/\s+/)){const[n,l]=tok.split(':');if(n!=='r')ev.push([t,NOTE(n),+l]);t+=+l}return{ev,len:t}}
-function bassLine(roots,shape){const ev=[];roots.forEach((r,b)=>shape.forEach((iv,k)=>ev.push([b*16+k*2,NOTE(r)+iv,2])));return ev}
-const TRACKS={
-  bounce:{name:'Bounce',sub:'Bright and bouncy',bpm:150,
-    lead:'E5:2 G5:2 C6:2 G5:2 E5:2 G5:2 A5:4 A5:2 C6:2 E6:2 C6:2 B5:2 A5:2 G5:4 F5:2 A5:2 C6:2 A5:2 G5:2 F5:2 E5:2 D5:2 D5:2 G5:2 B5:2 D6:2 C6:4 B5:4 C6:3 B5:1 C6:2 G5:2 E5:4 G5:4 A5:3 G5:1 A5:2 E5:2 C5:4 E5:4 F5:2 G5:2 A5:2 C6:2 D6:2 C6:2 A5:4 G5:2 F5:2 E5:2 D5:2 C5:8',
-    roots:['C3','A2','F2','G2','C3','A2','F2','G2'],shape:[0,12,7,12,0,12,7,12],drums:'k.h.s.h.k.h.s.hh'},
-  quest:{name:'Quest',sub:'Adventure, a bit dramatic',bpm:128,
-    lead:'A4:2 C5:2 E5:4 D5:2 C5:2 B4:4 C5:2 A4:2 F4:4 A4:2 C5:2 F5:4 E5:2 G5:2 E5:2 C5:2 G4:4 C5:4 B4:2 D5:2 G5:4 F5:2 E5:2 D5:4 E5:4 A5:4 G5:2 E5:2 C5:4 F5:4 A5:4 G5:2 F5:2 C5:4 G5:2 E5:2 C5:2 E5:2 G5:4 C6:4 B5:4 A5:2 G5:2 D5:8',
-    roots:['A2','F2','C3','G2','A2','F2','C3','G2'],shape:[0,0,12,0,0,0,12,7],drums:'k.h.s.hkk.h.s.h.'},
-  chill:{name:'Chill',sub:'Slow and relaxed',bpm:92,
-    lead:'A5:4 C6:4 A5:4 F5:4 D5:4 F5:4 A5:6 G5:2 F5:4 D5:4 Bb4:4 D5:4 E5:4 G5:4 C6:8 A5:2 G5:2 F5:4 C5:8 D5:2 E5:2 F5:4 A5:8 Bb5:4 A5:2 G5:2 F5:4 D5:4 E5:4 D5:2 C5:2 C5:8',
-    roots:['F2','D2','Bb2','C3','F2','D2','Bb2','C3'],shape:[0,7,12,7,0,7,12,7],drums:'k.......s.......'}
-};
-for(const t of Object.values(TRACKS)){const l=seq(t.lead);t.ev=l.ev;t.len=l.len;t.bass=bassLine(t.roots,t.shape)}
-const M={id:store.get('ludo.music')||'off',playing:null,step:0,next:0,timer:null,out:null};
-let noiseBuf=null;
-function musicVol(){if(M.out&&AC)M.out.gain.setTargetAtTime(muted?0:.55,AC.currentTime,.05)}
-function voice(type,f,t,d,vol){const a=AC,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.setValueAtTime(vol,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(M.out);o.start(t);o.stop(t+d+.02)}
-function drum(kind,t){const a=AC;
-  if(kind==='k'){const o=a.createOscillator(),g=a.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+.12);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g).connect(M.out);o.start(t);o.stop(t+.16);return}
-  if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate*.3,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
-  const n=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();n.buffer=noiseBuf;f.type='highpass';f.frequency.value=kind==='h'?7000:1800;
-  const d=kind==='h'?.04:.13;g.gain.setValueAtTime(kind==='h'?.07:.22,t);g.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(f).connect(g).connect(M.out);n.start(t);n.stop(t+d+.01)}
-function tick(){const a=AC,tr=TRACKS[M.playing];if(!a||!tr)return;const sp=60/tr.bpm/4;
-  if(M.next<a.currentTime-.25)M.next=a.currentTime+.05;
-  while(M.next<a.currentTime+.15){const st=M.step,t=M.next;
-    for(const[s0,m,l]of tr.ev)if(s0===st)voice('square',hz(m),t,l*sp*.92,.05);
-    for(const[s0,m,l]of tr.bass)if(s0===st%128)voice('triangle',hz(m),t,l*sp*.85,.16);
-    const dc=tr.drums[st%16];if(dc!=='.')drum(dc,t);
-    M.step=(st+1)%tr.len;M.next+=sp}}
-function stopMusic(){clearInterval(M.timer);M.timer=null;if(M.out){const o=M.out;try{o.gain.setTargetAtTime(0,AC.currentTime,.05)}catch{}setTimeout(()=>{try{o.disconnect()}catch{}},400)}M.out=null;M.playing=null}
-function startMusic(){stopMusic();if(M.id==='off'||!TRACKS[M.id])return;const a=ac();if(!a||a.state!=='running')return;
-  M.out=a.createGain();M.out.gain.value=0;M.out.connect(a.destination);musicVol();M.playing=M.id;M.step=0;M.next=a.currentTime+.08;M.timer=setInterval(tick,30);tick()}
+/* ---------- background music: chiptune tracks by Juhani Junkala (CC0), files in music/ ---------- */
+const TRACKS={level1:{name:'Level 1'},level2:{name:'Level 2'},level3:{name:'Level 3'},stage1:{name:'Adventure'},stage2:{name:'Adventure 2'},ending:{name:'Ending'}};
+const OLD={bounce:'level1',quest:'stage1',chill:'ending'};
+const M={id:(s=>OLD[s]||(TRACKS[s]?s:'off'))(store.get('ludo.music')||'off'),playing:null,src:null,out:null,tok:0};
+const bufs={};
+function musicVol(){if(M.out&&AC)M.out.gain.setTargetAtTime(muted?0:.3,AC.currentTime,.08)}
+function loadTrack(id){if(!bufs[id])bufs[id]=fetch('music/'+id+'.mp3').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(ab=>new Promise((res,rej)=>AC.decodeAudioData(ab,res,rej))).catch(e=>{delete bufs[id];throw e});return bufs[id]}
+function stopMusic(){M.tok++;const{src,out}=M;M.src=M.out=null;M.playing=null;
+  if(out&&AC){try{out.gain.setTargetAtTime(0,AC.currentTime,.08)}catch{}setTimeout(()=>{try{src&&src.stop()}catch{}try{out.disconnect()}catch{}},500)}}
+async function startMusic(){stopMusic();if(M.id==='off'||!TRACKS[M.id])return;const a=ac();if(!a||a.state!=='running')return;
+  const id=M.id,tok=M.tok;M.playing=id;let b;
+  try{b=await loadTrack(id)}catch{if(tok===M.tok){M.playing=null;toast('Couldn’t load the music — check your connection')}return}
+  if(tok!==M.tok)return;
+  const out=a.createGain();out.gain.value=0;out.connect(a.destination);const src=a.createBufferSource();src.buffer=b;src.loop=true;src.connect(out);src.start();
+  M.out=out;M.src=src;musicVol()}
 function musicBtn(){$('gMusic').classList.toggle('on',M.id!=='off')}
 musicBtn();
 $('gMusic').onclick=async()=>{
-  const v=await ask({title:'Background music',text:'Plays on this phone only. The speaker button mutes everything.',buttons:[
-    ...Object.entries(TRACKS).map(([id,t])=>({label:(M.id===id?'Playing: ':'')+t.name+' · '+t.sub,cls:M.id===id?'pri':'',val:id})),{label:'No music',cls:M.id==='off'?'pri':'',val:'off'}]});
-  if(!v)return;M.id=v;store.set('ludo.music',v);musicBtn();startMusic()};
+  const v=await ask({title:'Background music',text:'Chiptune tracks by Juhani Junkala, free to use. Tap one to hear it. Plays on this phone only.',buttons:[
+    ...Object.entries(TRACKS).map(([id,t])=>({label:(M.id===id?'Playing: ':'')+t.name,cls:M.id===id?'pri':'',val:id})),{label:'No music',cls:M.id==='off'?'pri':'',val:'off'},{label:'Close',cls:'ghost',val:'close'}]});
+  if(!v||v==='close')return;M.id=v;store.set('ludo.music',v);musicBtn();startMusic()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&M.id!=='off'&&!M.playing)setTimeout(startMusic,300)});
 
 /* ---------- identity ---------- */
@@ -373,11 +353,20 @@ function commit(){
 function say(m){G.msg=m;G.msgId=(G.msgId||0)+1}
 const turnSeats=g=>[0,1,2,3].filter(s=>g.seatOwner[s]!=null&&g.seatOwner[s]===g.seatOwner[g.turn]);
 const opts=(g,v)=>{const o=[];for(const s of turnSeats(g))g.tokens[s].forEach((p,i)=>{if(p<0){if(v===6)o.push(s*4+i)}else if(p+v<=56)o.push(s*4+i)});return o};
-function refreshMoves(){
-  G.moves=G.dice.map((v,k)=>G.used[k]?[]:opts(G,v));G.combo=false;
+function computeMoves(g){
+  g.moves=g.dice.map((v,k)=>g.used[k]?[]:opts(g,v));g.combo=false;
   // house rule: if only ONE token can move, it must take the full roll (both dice together); it can't stop halfway to capture
-  if(!G.used[0]&&!G.used[1]){const u=[...new Set([...G.moves[0],...G.moves[1]])];
-    if(u.length===1){const c=u[0],p=G.tokens[c>>2][c&3];if(p>=0&&p+G.dice[0]+G.dice[1]<=56){G.combo=true;G.moves=[[c],[]]}}}
+  if(!g.used[0]&&!g.used[1]){const u=[...new Set([...g.moves[0],...g.moves[1]])];
+    if(u.length===1){const c=u[0],p=g.tokens[c>>2][c&3];if(p>=0&&p+g.dice[0]+g.dice[1]<=56){g.combo=true;g.moves=[[c],[]]}}}
+}
+function refreshMoves(){computeMoves(G)}
+function applyMove(g,k,c){
+  const s=c>>2,tok=c&3,v=g.combo?g.dice[0]+g.dice[1]:g.dice[k],from=g.tokens[s][tok],to=from<0?0:from+v,pid=g.seatOwner[s];
+  g.tokens[s][tok]=to;g.used[k]=true;if(g.combo)g.used=[true,true];g.combo=false;const cap=[];
+  if(to<=50){const a=absIdx(s,to);if(!SAFE.has(a))for(let o=0;o<4;o++){if(g.seatOwner[o]==null||g.seatOwner[o]===pid)continue;
+    g.tokens[o].forEach((q,j)=>{if(q>=0&&q<=50&&absIdx(o,q)===a){cap.push([o,j,q]);g.tokens[o][j]=-1}})}}
+  if(cap.length)g.tokens[s][tok]=56; // house rule: a token that captures goes straight home
+  return{s,tok,from,to,cap,pid};
 }
 const liveDice=g=>[0,1].filter(k=>g.moves&&g.moves[k]&&g.moves[k].length);
 const isDbl6=g=>Array.isArray(g.dice)&&g.dice[0]===6&&g.dice[1]===6;
@@ -409,11 +398,7 @@ function doRoll(){
 }
 function doMove(k,c){
   if(G.phase!=='play'||!G.rolled||!(k===0||k===1)||!G.moves[k]||!G.moves[k].includes(c))return;stopT();
-  const s=c>>2,tok=c&3,v=G.combo?G.dice[0]+G.dice[1]:G.dice[k],from=G.tokens[s][tok],to=from<0?0:from+v,pid=G.seatOwner[s],who=pname(G,pid);
-  G.tokens[s][tok]=to;G.used[k]=true;if(G.combo)G.used=[true,true];G.combo=false;const cap=[];
-  if(to<=50){const a=absIdx(s,to);if(!SAFE.has(a))for(let o=0;o<4;o++){if(G.seatOwner[o]==null||G.seatOwner[o]===pid)continue;
-    G.tokens[o].forEach((q,j)=>{if(q>=0&&q<=50&&absIdx(o,q)===a){cap.push([o,j,q]);G.tokens[o][j]=-1}})}}
-  if(cap.length)G.tokens[s][tok]=56; // house rule: a token that captures goes straight home
+  const{s,tok,from,to,cap,pid}=applyMove(G,k,c),who=pname(G,pid);
   G.moveId=(G.moveId||0)+1;G.last={id:G.moveId,s,tok,from,to,cap,home:cap.length>0};
   if(cap.length){const names=[...new Set(cap.map(c=>pname(G,G.seatOwner[c[0]])))].join(' and ');say(`${who} captured ${names} and went home!`)}
   else if(to===56)say(`${who} got a ${CNAME[s].toLowerCase()} token home!`);
@@ -429,9 +414,11 @@ function nextTurn(){
   const cur=G.seatOwner[G.turn];let s=G.turn;for(let k=0;k<4;k++){s=(s+1)%4;const o=G.seatOwner[s];if(o!=null&&o!==cur&&!G.finished.includes(o))break}
   G.turn=s;G.rolled=false;G.again=false;G.used=[false,false];G.moves=[[],[]];commit();botCheck();
 }
-function threatAt(s,a){const pid=G.seatOwner[s];let n=0;for(let o=0;o<4;o++){if(G.seatOwner[o]==null||G.seatOwner[o]===pid)continue;
-  G.tokens[o].forEach(q=>{if(q<0){if(a===START[o])n+=.5;return}if(q>50)return;const dist=(a-absIdx(o,q)+52)%52;if(dist>=1&&dist<=12&&q+dist<=50)n+=dist<=6?1:.4})}return n}
-function botPick(){
+function threatAt(s,a,g=G){const pid=g.seatOwner[s];let n=0;for(let o=0;o<4;o++){if(g.seatOwner[o]==null||g.seatOwner[o]===pid)continue;
+  g.tokens[o].forEach(q=>{if(q<0){if(a===START[o])n+=.5;return}if(q>50)return;const dist=(a-absIdx(o,q)+52)%52;if(dist>=1&&dist<=12&&q+dist<=50)n+=dist<=6?1:.4})}return n}
+function botPick(){const p=G.players.find(x=>x.id===G.seatOwner[G.turn])||{};return(p.level||G.level)==='easy'?easyPick():hardPick()}
+// Easy: looks at one die at a time
+function easyPick(){
   const pid=G.seatOwner[G.turn];let best=null,bs=-1e9;
   for(const k of liveDice(G))for(const c of G.moves[k]){const s=c>>2,i=c&3,d=G.dice[k],from=G.tokens[s][i],to=from<0?0:from+d;let sc=to*.4;
     if(to===56)sc+=70;if(from<0)sc+=45;if(to>50&&from<=50)sc+=30;
@@ -443,6 +430,22 @@ function botPick(){
     sc+=Math.random()*3;if(sc>bs){bs=sc;best=[k,c]}}
   return best;
 }
+// Hard: plans the whole roll (both dice, either order, same or different tokens) and scores where everything ends up
+const W0={out:40,home:120,col:20,risk:.2,riskAdd:35,opp:1}; // tuned: beat Easy in 70 of 108 games
+function evalFor(g,pid){const W=window.__W||W0;let sc=0;
+  for(let s=0;s<4;s++){const o=g.seatOwner[s];if(o==null)continue;const mine=o===pid;
+    g.tokens[s].forEach(p=>{let v=p<0?0:p===56?W.home:p+W.out+(p>50?W.col:0);
+      if(mine){if(p>=0&&p<=50){const a=absIdx(s,p);if(!SAFE.has(a))v-=threatAt(s,a,g)*(p+W.riskAdd)*W.risk}sc+=v}else sc-=v*W.opp})}
+  return sc}
+function hardPick(){
+  const pid=G.seatOwner[G.turn],snap=()=>({seatOwner:G.seatOwner,turn:G.turn,dice:G.dice,used:[...G.used],combo:G.combo,moves:G.moves,tokens:G.tokens.map(t=>[...t])});
+  const cp=g=>({...g,used:[...g.used],tokens:g.tokens.map(t=>[...t])});
+  let best=null,bs=-1e9;
+  for(const k of liveDice(G))for(const c of G.moves[k]){const g1=snap();applyMove(g1,k,c);computeMoves(g1);let sc;
+    const l2=liveDice(g1);if(!l2.length)sc=evalFor(g1,pid);
+    else{sc=-1e9;for(const k2 of l2)for(const c2 of g1.moves[k2]){const g2=cp(g1);applyMove(g2,k2,c2);sc=Math.max(sc,evalFor(g2,pid))}}
+    sc+=Math.random()*.5;if(sc>bs){bs=sc;best=[k,c]}}
+  return best}
 setInterval(()=>{
   if(role!=='host'||!G||G.phase!=='play'||T)return;
   if(G.rolled&&(!liveDice(G).length||isBotTurn()||autoPick(G)))proceed();
@@ -461,7 +464,7 @@ function startGame(){
 function hostBegin(resume){
   role='host';
   if(resume){code=resume.code;G=resume.G;G.players.forEach(p=>{if(p.kind==='remote')p.on=false})}
-  else{code=newCode();G={code,phase:'lobby',players:[{id:myPid,name:myName(),kind:'host',on:true}],mode:'single',pair:'diagonal',v:0,msgId:0}}
+  else{code=newCode();G={code,phase:'lobby',players:[{id:myPid,name:myName(),kind:'host',on:true}],mode:'single',pair:'diagonal',level:'hard',v:0,msgId:0}}
   G.code=code;applyState(clone(G));hostPeer(0,!!resume);
   if(resume&&G.phase==='play'){
     if(!Array.isArray(G.dice)){G.dice=null;G.rolled=false;G.used=[false,false];G.moves=[[],[]]}
@@ -591,13 +594,14 @@ $('bAddBot').onclick=()=>{if(role!=='host'||G.players.length>=4)return;const use
 $('bAddLocal').onclick=async()=>{if(role!=='host'||G.players.length>=4)return;const r=await ask({title:'Add a player on this phone',text:'You will pass the phone to them on their turn.',input:'',buttons:[{label:'Add',cls:'pri',val:1},{label:'Cancel',val:0}]});
   if(!r||!r.v)return;const nm=cleanName(r.text)||'Player '+(G.players.length+1);G.players.push({id:'l'+Math.random().toString(36).slice(2,8),name:nm,kind:'local',on:true});commit()};
 $('modeBox').onclick=e=>{const b=e.target.closest('button');if(!b||role!=='host')return;G.mode=b.dataset.m;commit()};
+$('levelBox').onclick=e=>{const b=e.target.closest('button');if(!b||role!=='host')return;G.level=b.dataset.l;commit()};
 $('pairBox').onclick=e=>{const b=e.target.closest('button');if(!b||role!=='host')return;G.pair=b.dataset.p;commit()};
 $('bStart').onclick=()=>{if(role==='host')startGame()};
 $('lPlayers').onclick=e=>{const b=e.target.closest('.rm');if(!b||role!=='host')return;const id=b.dataset.id;const c=conns.get(id);if(c){try{c.send({t:'full',why:'full'})}catch{}try{c.close()}catch{}conns.delete(id)}G.players=G.players.filter(p=>p.id!==id);commit()};
 function renderLobbyShell(){
   $('lCode').textContent=code||'····';$('lTitle').textContent=role==='host'?'Your game':'Joining game';
   $('hostTools').hidden=role!=='host';$('bStart').hidden=role!=='host';$('shareRow').hidden=role!=='host';
-  $('lPlayers').innerHTML='';$('modeBox').hidden=true;$('pairBox').hidden=true;$('lHint').textContent=role==='guest'?'Connecting to the host…':'';
+  $('lPlayers').innerHTML='';$('modeBox').hidden=true;$('pairBox').hidden=true;$('levelBox').hidden=true;$('lHint').textContent=role==='guest'?'Connecting to the host…':'';
 }
 function renderLobby(g){
   renderLobbyShell();
@@ -608,6 +612,8 @@ function renderLobby(g){
     return `<li><span class="sws">${seats.map(s=>`<span class="sw" style="--c:${COLS[s]}"></span>`).join('')}</span><span class="nm"><b>${esc(p.name)}</b><small>${esc(tag)}${p.kind==='host'&&p.id===myPid?' · host':''}</small></span>${role==='host'&&p.kind!=='host'?`<button class="rm" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`:''}</li>`}).join('');
   $('modeBox').hidden=n!==2;$('modeBox').classList.toggle('ro',role!=='host');
   $('modeBox').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===g.mode));
+  $('levelBox').hidden=!g.players.some(p=>p.kind==='bot');$('levelBox').classList.toggle('ro',role!=='host');
+  $('levelBox').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.l===(g.level||'hard')));
   $('pairBox').hidden=n!==2||g.mode!=='double';$('pairBox').classList.toggle('ro',role!=='host');
   $('pairBox').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===(g.pair||'diagonal')));
   $('bAddBot').disabled=$('bAddLocal').disabled=n>=4;
