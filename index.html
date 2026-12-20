@@ -360,7 +360,8 @@ const seatsOf=(g,pid)=>[0,1,2,3].filter(s=>g.seatOwner[s]===pid);
 const playerDone=(g,pid)=>{const ss=seatsOf(g,pid);return ss.length>0&&ss.every(s=>seatDone(g,s))};
 
 /* ---------- host engine ---------- */
-let T=null;const later=(ms,fn)=>{clearTimeout(T);T=setTimeout(fn,ms*SPD)};
+let T=null;const later=(ms,fn)=>{clearTimeout(T);T=setTimeout(()=>{T=null;fn()},ms*SPD)};
+const stopT=()=>{clearTimeout(T);T=null};
 function newCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';const r=crypto.getRandomValues(new Uint8Array(4));for(const x of r)c+=A[x%A.length];return c}
 function d6(){const r=new Uint8Array(1);do{crypto.getRandomValues(r)}while(r[0]>=252);return r[0]%6+1}
 function commit(){
@@ -394,13 +395,13 @@ function proceed(){
   const a=autoPick(G);if(a)later(800,()=>doMove(a[0],a[1]));
 }
 function doRoll(){
-  clearTimeout(T);if(G.phase!=='play'||G.rolled)return;
+  if(G.phase!=='play'||G.rolled)return;stopT();
   G.dice=Array.isArray(window.__rig)&&window.__rig.length>1?window.__rig.splice(0,2):[d6(),d6()];G.used=[false,false];G.rolled=true;G.again=false;G.rollId=(G.rollId||0)+1;
   if(isDbl6(G))say(`Double six! ${pname(G,G.seatOwner[G.turn])} rolls again after moving`);
   refreshMoves();proceed();
 }
 function doMove(k,tok){
-  clearTimeout(T);if(G.phase!=='play'||!G.rolled||!(k===0||k===1)||!G.moves[k].includes(tok))return;
+  if(G.phase!=='play'||!G.rolled||!(k===0||k===1)||!G.moves[k]||!G.moves[k].includes(tok))return;stopT();
   const s=G.turn,v=G.dice[k],from=G.tokens[s][tok],to=from<0?0:from+v,pid=G.seatOwner[s],who=pname(G,pid);
   G.tokens[s][tok]=to;G.used[k]=true;const cap=[];
   if(to<=50){const a=absIdx(s,to);if(!SAFE.has(a))for(let o=0;o<4;o++){if(G.seatOwner[o]==null||G.seatOwner[o]===pid)continue;
@@ -416,7 +417,7 @@ function doMove(k,tok){
   refreshMoves();proceed();
 }
 function nextTurn(){
-  clearTimeout(T);if(G.phase!=='play')return;
+  stopT();if(G.phase!=='play')return;
   let s=G.turn;for(let k=0;k<4;k++){s=(s+1)%4;const o=G.seatOwner[s];if(o!=null&&!G.finished.includes(o)&&!seatDone(G,s))break}
   G.turn=s;G.rolled=false;G.again=false;G.used=[false,false];G.moves=[[],[]];commit();botCheck();
 }
@@ -434,6 +435,11 @@ function botPick(){
     sc+=Math.random()*3;if(sc>bs){bs=sc;best=[k,i]}}
   return best;
 }
+setInterval(()=>{
+  if(role!=='host'||!G||G.phase!=='play'||T)return;
+  if(G.rolled&&(!liveDice(G).length||isBotTurn()||autoPick(G)))proceed();
+  else if(!G.rolled&&isBotTurn())botCheck();
+},3000);
 function startGame(){
   const n=G.players.length;if(n<2)return;const by=seatsFor(n,G.mode,G.pair);
   G.seatOwner=[null,null,null,null];G.players.forEach((p,k)=>by[k].forEach(s=>G.seatOwner[s]=p.id));
@@ -541,7 +547,7 @@ function send(a){
 function myName(){return cleanName($('nm').value)||'Player'}
 function homeError(m){goto('home');$('homeErr').textContent=m;refreshResume()}
 function leave(silent){
-  clearTimeout(T);clearTimeout(dialT);clearInterval(pingT);
+  stopT();clearTimeout(dialT);clearInterval(pingT);
   if(role==='host'){store.del('ludo.host');for(const c of conns.values())try{c.close()}catch{}}
   if(role==='guest')store.del('ludo.guest');
   conns.clear();try{peer&&peer.destroy()}catch{}peer=null;conn=null;role=null;G=null;V=null;disp=null;
