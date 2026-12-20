@@ -61,6 +61,7 @@ input.txt:focus{border-color:var(--acc);outline:0}
 .top{display:flex;align-items:center;gap:10px;width:100%;max-width:460px;min-height:44px}
 .icon{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card);flex:none}
 .icon svg{width:22px;height:22px}
+.icon.on{background:var(--acc);color:#1b2a10}
 .codeCard{background:var(--card);border-radius:22px;padding:16px;text-align:center;display:flex;flex-direction:column;gap:6px}
 .lab{color:var(--mut);font-weight:600;font-size:15px}
 .bigCode{font-size:56px;font-weight:800;letter-spacing:.18em;line-height:1.05;padding-left:.18em;color:var(--acc)}
@@ -188,7 +189,7 @@ display:grid;place-items:center;transition:transform .2s,box-shadow .3s,opacity 
   <div class="gtop">
     <button class="icon" id="gMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div class="pill" id="gPill"><span class="dot" id="gDot"></span><span id="gCode"></span></div>
-    <button class="icon" id="gSound" aria-label="Sound on or off"></button>
+    <div class="row" style="flex:none;gap:8px"><button class="icon" id="gMusic" aria-label="Background music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><button class="icon" id="gSound" aria-label="Sound on or off"></button></div>
   </div>
   <div class="chips" id="chipsTop"><div class="chip" data-c="0"></div><div class="chip r" data-c="1"></div></div>
   <div class="boardWrap"><div class="board" id="board"><div id="bsvg"></div><div id="toks"></div></div></div>
@@ -252,8 +253,16 @@ $('hero').innerHTML=boardSVG([[0,-1,0],[0,-1,3],[0,4,0],[1,-1,1],[1,10,0],[2,-1,
 
 /* ---------- sound + haptics ---------- */
 let AC=null,muted=!!store.get('ludo.mute');
-function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch{}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});return AC}
-addEventListener('pointerdown',ac,{capture:true,passive:true});
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch{}}if(AC&&AC.state!=='running'&&AC.state!=='closed')AC.resume().catch(()=>{});return AC}
+// Phones only allow sound to start on the END of a tap (touchend / pointerup / click), never on pointerdown.
+let unlocked=false;
+function unlock(){
+  const a=ac();if(!a||unlocked)return;
+  try{const src=a.createBufferSource();src.buffer=a.createBuffer(1,1,22050);src.connect(a.destination);src.start(0);unlocked=a.state==='running'}catch{}
+  if(unlocked&&typeof M!=='undefined'&&M.id!=='off'&&!M.playing)setTimeout(startMusic,50);
+}
+['touchend','pointerup','click','keydown'].forEach(ev=>addEventListener(ev,unlock,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AC)AC.resume().catch(()=>{})});
 function tone(f,d,type='sine',vol=.07,when=0){if(muted)return;const a=ac();if(!a)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.02)}
 const sfx={
   roll(){for(let k=0;k<6;k++)tone(180+Math.random()*260,.05,'square',.035,k*.07)},
@@ -267,7 +276,52 @@ const sfx={
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch{}};
 function soundIcon(){$('gSound').innerHTML=muted?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/></svg>'}
 soundIcon();
-$('gSound').onclick=()=>{muted=!muted;store.set('ludo.mute',muted);soundIcon();if(!muted)sfx.step(0)};
+$('gSound').onclick=()=>{muted=!muted;store.set('ludo.mute',muted);soundIcon();if(!muted)sfx.step(0);musicVol()};
+
+/* ---------- background music: original 8-bit tunes, generated live ---------- */
+const NOTE=n=>{const m=n.match(/^([A-G])(b|#)?(\d)$/);return 12*(+m[3]+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0)};
+const hz=m=>440*2**((m-69)/12);
+function seq(str){const ev=[];let t=0;for(const tok of str.trim().split(/\s+/)){const[n,l]=tok.split(':');if(n!=='r')ev.push([t,NOTE(n),+l]);t+=+l}return{ev,len:t}}
+function bassLine(roots,shape){const ev=[];roots.forEach((r,b)=>shape.forEach((iv,k)=>ev.push([b*16+k*2,NOTE(r)+iv,2])));return ev}
+const TRACKS={
+  bounce:{name:'Bounce',sub:'Bright and bouncy',bpm:150,
+    lead:'E5:2 G5:2 C6:2 G5:2 E5:2 G5:2 A5:4 A5:2 C6:2 E6:2 C6:2 B5:2 A5:2 G5:4 F5:2 A5:2 C6:2 A5:2 G5:2 F5:2 E5:2 D5:2 D5:2 G5:2 B5:2 D6:2 C6:4 B5:4 C6:3 B5:1 C6:2 G5:2 E5:4 G5:4 A5:3 G5:1 A5:2 E5:2 C5:4 E5:4 F5:2 G5:2 A5:2 C6:2 D6:2 C6:2 A5:4 G5:2 F5:2 E5:2 D5:2 C5:8',
+    roots:['C3','A2','F2','G2','C3','A2','F2','G2'],shape:[0,12,7,12,0,12,7,12],drums:'k.h.s.h.k.h.s.hh'},
+  quest:{name:'Quest',sub:'Adventure, a bit dramatic',bpm:128,
+    lead:'A4:2 C5:2 E5:4 D5:2 C5:2 B4:4 C5:2 A4:2 F4:4 A4:2 C5:2 F5:4 E5:2 G5:2 E5:2 C5:2 G4:4 C5:4 B4:2 D5:2 G5:4 F5:2 E5:2 D5:4 E5:4 A5:4 G5:2 E5:2 C5:4 F5:4 A5:4 G5:2 F5:2 C5:4 G5:2 E5:2 C5:2 E5:2 G5:4 C6:4 B5:4 A5:2 G5:2 D5:8',
+    roots:['A2','F2','C3','G2','A2','F2','C3','G2'],shape:[0,0,12,0,0,0,12,7],drums:'k.h.s.hkk.h.s.h.'},
+  chill:{name:'Chill',sub:'Slow and relaxed',bpm:92,
+    lead:'A5:4 C6:4 A5:4 F5:4 D5:4 F5:4 A5:6 G5:2 F5:4 D5:4 Bb4:4 D5:4 E5:4 G5:4 C6:8 A5:2 G5:2 F5:4 C5:8 D5:2 E5:2 F5:4 A5:8 Bb5:4 A5:2 G5:2 F5:4 D5:4 E5:4 D5:2 C5:2 C5:8',
+    roots:['F2','D2','Bb2','C3','F2','D2','Bb2','C3'],shape:[0,7,12,7,0,7,12,7],drums:'k.......s.......'}
+};
+for(const t of Object.values(TRACKS)){const l=seq(t.lead);t.ev=l.ev;t.len=l.len;t.bass=bassLine(t.roots,t.shape)}
+const M={id:store.get('ludo.music')||'off',playing:null,step:0,next:0,timer:null,out:null};
+let noiseBuf=null;
+function musicVol(){if(M.out&&AC)M.out.gain.setTargetAtTime(muted?0:.55,AC.currentTime,.05)}
+function voice(type,f,t,d,vol){const a=AC,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.setValueAtTime(vol,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(M.out);o.start(t);o.stop(t+d+.02)}
+function drum(kind,t){const a=AC;
+  if(kind==='k'){const o=a.createOscillator(),g=a.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+.12);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g).connect(M.out);o.start(t);o.stop(t+.16);return}
+  if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate*.3,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const n=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();n.buffer=noiseBuf;f.type='highpass';f.frequency.value=kind==='h'?7000:1800;
+  const d=kind==='h'?.04:.13;g.gain.setValueAtTime(kind==='h'?.07:.22,t);g.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(f).connect(g).connect(M.out);n.start(t);n.stop(t+d+.01)}
+function tick(){const a=AC,tr=TRACKS[M.playing];if(!a||!tr)return;const sp=60/tr.bpm/4;
+  if(M.next<a.currentTime-.25)M.next=a.currentTime+.05;
+  while(M.next<a.currentTime+.15){const st=M.step,t=M.next;
+    for(const[s0,m,l]of tr.ev)if(s0===st)voice('square',hz(m),t,l*sp*.92,.05);
+    for(const[s0,m,l]of tr.bass)if(s0===st%128)voice('triangle',hz(m),t,l*sp*.85,.16);
+    const dc=tr.drums[st%16];if(dc!=='.')drum(dc,t);
+    M.step=(st+1)%tr.len;M.next+=sp}}
+function stopMusic(){clearInterval(M.timer);M.timer=null;if(M.out){const o=M.out;try{o.gain.setTargetAtTime(0,AC.currentTime,.05)}catch{}setTimeout(()=>{try{o.disconnect()}catch{}},400)}M.out=null;M.playing=null}
+function startMusic(){stopMusic();if(M.id==='off'||!TRACKS[M.id])return;const a=ac();if(!a||a.state!=='running')return;
+  M.out=a.createGain();M.out.gain.value=0;M.out.connect(a.destination);musicVol();M.playing=M.id;M.step=0;M.next=a.currentTime+.08;M.timer=setInterval(tick,30);tick()}
+function musicBtn(){$('gMusic').classList.toggle('on',M.id!=='off')}
+musicBtn();
+$('gMusic').onclick=async()=>{
+  const v=await ask({title:'Background music',text:'Plays on this phone only. The speaker button mutes everything.',buttons:[
+    ...Object.entries(TRACKS).map(([id,t])=>({label:(M.id===id?'Playing: ':'')+t.name+' · '+t.sub,cls:M.id===id?'pri':'',val:id})),{label:'No music',cls:M.id==='off'?'pri':'',val:'off'}]});
+  if(!v)return;M.id=v;store.set('ludo.music',v);musicBtn();startMusic()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&M.id!=='off'&&!M.playing)setTimeout(startMusic,300)});
 
 /* ---------- identity ---------- */
 let myPid=store.get('ludo.pid');if(!myPid){myPid='p'+Math.random().toString(36).slice(2,10);store.set('ludo.pid',myPid)}
@@ -351,8 +405,9 @@ function doMove(k,tok){
   G.tokens[s][tok]=to;G.used[k]=true;const cap=[];
   if(to<=50){const a=absIdx(s,to);if(!SAFE.has(a))for(let o=0;o<4;o++){if(G.seatOwner[o]==null||G.seatOwner[o]===pid)continue;
     G.tokens[o].forEach((q,j)=>{if(q>=0&&q<=50&&absIdx(o,q)===a){cap.push([o,j,q]);G.tokens[o][j]=-1}})}}
-  G.moveId=(G.moveId||0)+1;G.last={id:G.moveId,s,tok,from,to,cap};
-  if(cap.length){const names=[...new Set(cap.map(c=>pname(G,G.seatOwner[c[0]])))].join(' and ');say(`${who} captured ${names}!`)}
+  if(cap.length)G.tokens[s][tok]=56; // house rule: a token that captures goes straight home
+  G.moveId=(G.moveId||0)+1;G.last={id:G.moveId,s,tok,from,to,cap,home:cap.length>0};
+  if(cap.length){const names=[...new Set(cap.map(c=>pname(G,G.seatOwner[c[0]])))].join(' and ');say(`${who} captured ${names} and went home!`)}
   else if(to===56)say(`${who} got a ${CNAME[s].toLowerCase()} token home!`);
   if(playerDone(G,pid)&&!G.finished.includes(pid)){G.finished.push(pid);if(G.players.length>2)say(`${who} finished!`)}
   const left=G.players.filter(p=>seatsOf(G,p.id).length&&!G.finished.includes(p.id));
@@ -585,8 +640,9 @@ async function moveAnim(L){
   const{s,tok,from,to,cap}=L,steps=from<0?[0]:Array.from({length:to-from},(_,k)=>from+1+k),el=tokEls[s][tok];
   el.classList.remove('can');
   for(let k=0;k<steps.length;k++){disp[s][tok]=steps[k];renderTokens(L);el.classList.add('hop');sfx.step(k);await sleep(85);el.classList.remove('hop');await sleep(70)}
-  if(cap&&cap.length){await sleep(80);cap.forEach(([o,j])=>disp[o][j]=-1);sfx.cap();buzz([30,40,30]);renderTokens(L);await sleep(300)}
-  if(to===56)sfx.home();
+  if(cap&&cap.length){await sleep(80);cap.forEach(([o,j])=>disp[o][j]=-1);sfx.cap();buzz([30,40,30]);renderTokens(L);await sleep(320)}
+  if(L.home){disp[s][tok]=56;renderTokens(L);await sleep(150)}
+  if(to===56||L.home)sfx.home();
 }
 function renderTokens(){
   const g=V,groups=new Map();
@@ -648,7 +704,7 @@ $('gMenu').onclick=async()=>{
     ...(isHost&&G&&G.players.some(p=>p.kind==='remote')?[{label:'Copy invite link',val:'copy'}]:[]),
     {label:'House rules',val:'rules'},{label:isHost?'End game':'Leave game',val:'leave'},{label:'Back to the game',cls:'pri',val:0}]});
   if(v==='copy')copyLink();
-  if(v==='rules')await ask({title:'House rules',text:'Roll both dice once per turn and use each die on its own: two tokens, or both on one token. A 6 on either die brings a token out. Only a double six gives another roll. Land on an opponent to send them back to base, except on a star or a start square. You need the exact number to get home.',buttons:[{label:'Got it',cls:'pri',val:0}]});
+  if(v==='rules')await ask({title:'House rules',text:'Roll both dice once per turn and use each die on its own: two tokens, or both on one token. A 6 on either die brings a token out. Only a double six gives another roll. Land on an opponent to send them back to base, and your token goes straight home. Stars and start squares are safe. You need the exact number to get home.',buttons:[{label:'Got it',cls:'pri',val:0}]});
   if(v==='restart'){const ok=await ask({title:'Restart?',text:'Everyone goes back to base.',buttons:[{label:'Restart',cls:'pri',val:1},{label:'Cancel',val:0}]});if(ok)startGame()}
   if(v==='leave'){const ok=await ask({title:isHost?'End the game?':'Leave the game?',text:isHost?'The game closes for everyone.':'You can rejoin later with the same code.',buttons:[{label:isHost?'End game':'Leave',cls:'pri',val:1},{label:'Cancel',val:0}]});
     if(ok){if(role==='guest'){const c=code;leave();store.set('ludo.guest',{code:c,t:Date.now()});refreshResume()}else leave()}}
@@ -678,7 +734,7 @@ function confetti(){
   if(m){const c=m[1].toUpperCase();$('code').value=c;try{history.replaceState(null,'',location.pathname)}catch{}
     if(cleanName($('nm').value))guestBegin(c);else{$('homeErr').textContent='Add your name, then tap Join';$('nm').focus()}}}
 
-window.__ludo={get G(){return G},get V(){return V},get role(){return role},get code(){return code},act,send,startGame,doRoll,doMove,botPick,TRACK,pos};
+window.__ludo={get audio(){return AC&&AC.state},get music(){return M.playing},get G(){return G},get V(){return V},get role(){return role},get code(){return code},act,send,startGame,doRoll,doMove,botPick,TRACK,pos};
 }
 </script>
 </body>
