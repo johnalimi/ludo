@@ -216,6 +216,14 @@ const SPD=+(new URLSearchParams(location.search).get('speed'))||1;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms*SPD));
 const clone=o=>JSON.parse(JSON.stringify(o));
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+/* Game Room API: relay servers for tricky networks + anonymous counts (visits, games started/finished) */
+const GR_API='https://gameroom-api.ame-oom.workers.dev',GR_GAME='ludo',GR_T0=Date.now();
+const GR_OFF=/[?&]speed=/.test(location.search)||location.protocol==='file:'||/^(localhost|127\.)/.test(location.hostname);
+const GR_VID=(()=>{try{let v=localStorage.getItem('gr.vid');if(!v){v=Math.random().toString(36).slice(2,12);localStorage.setItem('gr.vid',v)}return v}catch{return''}})();
+let GR_ICE=null;if(!GR_OFF)fetch(GR_API+'/ice').then(r=>r.json()).then(j=>{if(j&&Array.isArray(j.iceServers))GR_ICE=j.iceServers}).catch(()=>{});
+const peerOpts=()=>GR_ICE?{debug:0,config:{iceServers:GR_ICE}}:{debug:0};
+function track(kind,x){if(GR_OFF)return;try{fetch(GR_API+'/event',{method:'POST',keepalive:true,body:JSON.stringify({kind,game:GR_GAME,vid:GR_VID,...(x||{})})}).catch(()=>{})}catch{}}
+if(window.parent===window&&!/[?&]speed=/.test(location.search)){track('visit');addEventListener('pagehide',()=>track('leave',{dur:Math.round((Date.now()-GR_T0)/1000)}),{once:true})}
 
 /* ---------- board geometry ---------- */
 const COLS=['#e63946','#2a9d4b','#f4b400','#1d7fd8'];
@@ -430,7 +438,7 @@ function doMove(k,c){
   else if(to<=50&&SAFE.has(absIdx(s,to))&&[0,1,2,3].some(o=>G.seatOwner[o]!=null&&G.seatOwner[o]!==pid&&G.tokens[o].some(q=>q>=0&&q<=50&&absIdx(o,q)===absIdx(s,to))))say('Safe square: no capture here');
   if(playerDone(G,pid)&&!G.finished.includes(pid)){G.finished.push(pid);if(G.players.length>2)say(`${who} finished!`)}
   const left=G.players.filter(p=>seatsOf(G,p.id).length&&!G.finished.includes(p.id));
-  if(left.length<=1){left.forEach(p=>G.finished.push(p.id));G.phase='over';G.turn=-1;G.moves=[[],[]];commit();return}
+  if(left.length<=1){left.forEach(p=>G.finished.push(p.id));G.phase='over';track('finish',{room:code,n:G.players.length});G.turn=-1;G.moves=[[],[]];commit();return}
   if(playerDone(G,pid)){G.moves=[[],[]];commit();later(350,nextTurn);return}
   refreshMoves();proceed();
 }
@@ -477,7 +485,7 @@ setInterval(()=>{
   else if(!G.rolled&&isBotTurn())botCheck();
 },3000);
 function startGame(){
-  const n=G.players.length;if(n<2)return;const by=seatsFor(n,G.mode,G.pair);
+  const n=G.players.length;if(n<2)return;track('start',{room:code,n,bots:G.players.filter(p=>p.kind==='bot').length});const by=seatsFor(n,G.mode,G.pair);
   G.seatOwner=[null,null,null,null];G.players.forEach((p,k)=>by[k].forEach(s=>G.seatOwner[s]=p.id));
   G.tokens=[0,1,2,3].map(()=>[-1,-1,-1,-1]);
   const occ=[0,1,2,3].filter(s=>G.seatOwner[s]!=null);
@@ -501,7 +509,7 @@ function hostPeer(tries,resuming){
   if(!window.Peer){setNet('bad','Offline — this phone only');return}
   try{peer&&peer.destroy()}catch{}
   setNet('mid','Connecting…');
-  const p=peer=new Peer(PREFIX+code,{debug:0});
+  const p=peer=new Peer(PREFIX+code,peerOpts());
   p.on('open',()=>{if(p!==peer)return;setNet('ok',G.phase==='lobby'?'Ready — waiting for players':'Online')});
   p.on('connection',c=>{c.on('data',d=>hostMsg(c,d));c.on('close',()=>dropConn(c));c.on('error',()=>dropConn(c))});
   p.on('disconnected',()=>{if(p!==peer||p.destroyed)return;setNet('mid','Reconnecting…');setTimeout(()=>{try{if(!p.destroyed)p.reconnect()}catch{}},1500)});
@@ -539,7 +547,7 @@ function guestBegin(c){
   goto('lobby');renderLobbyShell();setNet('mid','Finding game '+code+'…');
   if(!window.Peer){homeError('Could not load the connection library. Check your internet and reload.');return}
   try{peer&&peer.destroy()}catch{}
-  const p=peer=new Peer({debug:0});
+  const p=peer=new Peer(peerOpts());
   p.on('open',()=>{if(p===peer)dial()});
   p.on('error',e=>{if(p!==peer)return;
     if(e.type==='peer-unavailable'){
