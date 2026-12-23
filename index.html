@@ -218,6 +218,11 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 /* Game Room API: relay servers for tricky networks + anonymous counts (visits, games started/finished) */
 const GR_API='https://gameroom-api.ame-oom.workers.dev',GR_GAME='ludo',GR_T0=Date.now();
+/* Game history: if this phone is signed in to Game Room (hub, Play online), save each finished game to the player's history. */
+function grSave(h){try{const u=JSON.parse(localStorage.getItem('gr.user')||'null');if(!u||!u.code||!u.name||grSave.last===h.gid)return;grSave.last=h.gid;
+  fetch(GR_API+'/history/add',{method:'POST',keepalive:true,body:JSON.stringify({...h,code:u.code})}).catch(()=>{})}catch(e){}}
+function grMode(ps,me,online){if(online)return'online';const o=ps.filter(p=>p.id!==me);return o.length&&o.every(p=>p.kind==='bot')?'computer':ps.some(p=>p.kind==='local')?'local':'friends'}
+
 const GR_OFF=/[?&]speed=/.test(location.search)||location.protocol==='file:'||/^(localhost|127\.)/.test(location.hostname);
 const GR_VID=(()=>{try{let v=localStorage.getItem('gr.vid');if(!v){v=Math.random().toString(36).slice(2,12);localStorage.setItem('gr.vid',v)}return v}catch{return''}})();
 let GR_ICE=null;if(!GR_OFF)fetch(GR_API+'/ice').then(r=>r.json()).then(j=>{if(j&&Array.isArray(j.iceServers))GR_ICE=j.iceServers}).catch(()=>{});
@@ -771,6 +776,9 @@ $('gMenu').onclick=async()=>{
     if(ok){if(role==='guest'){const c=code;leave();store.set('ludo.guest',{code:c,t:Date.now()});refreshResume()}else leave()}}
 };
 function showOver(g){
+  {const ps=g.finished.map(id=>g.players.find(p=>p.id===id)).filter(Boolean),pl=g.finished.indexOf(myPid);
+    grSave({game:'ludo',gid:g.code+'-'+g.gid+'-'+GR_T0.toString(36),mode:grMode(g.players,myPid,typeof ONLINE!=='undefined'&&ONLINE),room:g.code,
+      players:ps.map(p=>({n:p.name,b:p.kind==='bot',me:p.id===myPid})),winners:ps.length?[ps[0].name]:[],won:g.finished[0]===myPid,info:pl>0&&ps.length>2?['','2nd','3rd','4th'][pl]+' place':''})}
   $('over')?.remove();const win=g.finished[0],youWon=isMine(win)&&!(role==='host'&&g.players.filter(p=>p.kind==='host'||p.kind==='local').length>1);
   const el=document.createElement('div');el.className='dlg';el.id='over';
   el.innerHTML=`<div class="dbox over"><svg class="trophy" viewBox="0 0 64 64"><path d="M18 8h28v14a14 14 0 0 1-28 0z" fill="#ffd84d"/><path d="M18 12H9v4a10 10 0 0 0 10 10M46 12h9v4a10 10 0 0 1-10 10" fill="none" stroke="#ffd84d" stroke-width="4"/><rect x="29" y="35" width="6" height="10" fill="#e0b72e"/><rect x="20" y="45" width="24" height="8" rx="2" fill="#ffd84d"/></svg>
