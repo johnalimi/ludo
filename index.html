@@ -515,7 +515,7 @@ function startGame(){
 function hostBegin(resume){
   role='host';
   if(resume){code=resume.code;G=resume.G;G.players.forEach(p=>{if(p.kind==='remote')p.on=false})}
-  else{code=ONLINE&&ONLINE.host?ONLINE.room:newCode();G={code,phase:'lobby',players:[{id:myPid,name:myName(),kind:'host',on:true}],mode:'single',pair:'diagonal',level:'hard',v:0,msgId:0}}
+  else{code=ONLINE&&ONLINE.host?ONLINE.room:newCode();G={code,phase:'lobby',players:[{id:myPid,name:myName(),kind:'host',on:true}],mode:ONLINE?'single':'double',pair:'adjacent',level:'hard',v:0,msgId:0}}
   G.code=code;applyState(clone(G));hostPeer(0,!!resume);if(ONLINE&&ONLINE.host&&!resume)setTimeout(()=>onlineStart(true),30000);
   if(resume&&G.phase==='play'){
     if(!Array.isArray(G.dice)){G.dice=null;G.rolled=false;G.used=[false,false];G.moves=[[],[]]}
@@ -658,7 +658,7 @@ function leave(silent){
 /* ---------- home ---------- */
 function needName(){if(cleanName($('nm').value))return true;const n=$('nm');n.classList.remove('shake');void n.offsetWidth;n.classList.add('shake');n.focus();$('homeErr').textContent='Add your name first';return false}
 /* one tap to a game against the computer: no name, no code */
-$('bQuick').onclick=()=>{if(role)return;$('homeErr').textContent='';store.del('ludo.guest');hostBegin(null);G.level='easy';G.players.push({id:'b'+Math.random().toString(36).slice(2,8),name:myName()==='Ada'?'Kemi':'Ada',kind:'bot',on:true});startGame()};
+$('bQuick').onclick=()=>{if(role)return;$('homeErr').textContent='';store.del('ludo.guest');hostBegin(null);G.level='easy';G.mode='single';G.players.push({id:'b'+Math.random().toString(36).slice(2,8),name:myName()==='Ada'?'Kemi':'Ada',kind:'bot',on:true});startGame()};
 $('bCreate').onclick=()=>{if(!needName())return;$('homeErr').textContent='';store.del('ludo.guest');hostBegin(null)};
 $('bJoin').onclick=()=>{const c=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==4){$('homeErr').textContent='Codes are 4 letters';$('code').focus();return}if(!needName())return;$('homeErr').textContent='';guestBegin(c)};
 $('code').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4)});
