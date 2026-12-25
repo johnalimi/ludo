@@ -151,6 +151,8 @@ display:grid;place-items:center;transition:transform .2s,box-shadow .3s,opacity 
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (min-width:700px) and (min-height:700px){#game{--bw:min(calc(100vw - 40px),calc(100dvh - 320px),620px)}}
+#adBar{display:flex;gap:8px;width:100%;max-width:460px;flex:none}#adBar .btn{flex:1;min-height:40px;padding:6px 8px;font-size:15px;text-decoration:none;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+#game.ad{--bw:min(calc(100vw - 20px),calc(100dvh - 340px),620px)}#game.ad .rxb{display:none}#game.ad .act{width:min(calc(100vw - 24px),460px);justify-content:center}#game.ad .chips{width:min(calc(100vw - 24px),460px)}#adBar a{color:inherit}
 </style>
 </head>
 <body>
@@ -375,7 +377,7 @@ function ask({title,text='',input=null,buttons}){
 let toastT;function toast(m,ms=2400){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms)}
 
 /* ---------- screens ---------- */
-function goto(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));if(id==='game')wake();}
+function goto(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));if(id!=='game'&&(!G||G.phase!=='play')){$('adBar')?.remove();$('game').classList.remove('ad')}if(id==='game')wake();}
 let wl=null;async function wake(){try{if('wakeLock' in navigator&&!wl&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch{}}
 
 /* ---------- shared state ---------- */
@@ -503,11 +505,11 @@ setInterval(()=>{
   else if(!G.rolled&&isBotTurn())botCheck();
 },3000);
 function startGame(){
-  const n=G.players.length;if(n<2)return;track('start',{room:code,n,bots:G.players.filter(p=>p.kind==='bot').length});const by=seatsFor(n,G.mode,G.pair);
+  const n=G.players.length;if(n<2)return;if(!G.adWait)track('start',{room:code,n,bots:G.players.filter(p=>p.kind==='bot').length});const by=seatsFor(n,G.mode,G.pair);
   G.seatOwner=[null,null,null,null];G.players.forEach((p,k)=>by[k].forEach(s=>G.seatOwner[s]=p.id));
   G.tokens=[0,1,2,3].map(()=>[-1,-1,-1,-1]);
   const occ=[0,1,2,3].filter(s=>G.seatOwner[s]!=null);
-  Object.assign(G,{phase:'play',gid:(G.gid||0)+1,turn:occ[d6()%occ.length],dice:null,used:[false,false],rolled:false,moves:[[],[]],last:null,finished:[]});
+  Object.assign(G,{phase:'play',gid:(G.gid||0)+1,turn:G.adWait?occ.find(s=>G.seatOwner[s]===G.players[0].id):occ[d6()%occ.length],dice:null,used:[false,false],rolled:false,moves:[[],[]],last:null,finished:[]});
   say(`${pname(G,G.seatOwner[G.turn])} goes first`);commit();botCheck();
 }
 
@@ -635,7 +637,7 @@ function sendChat(x,u){if(role==='host')relayChat(rxMe(),x,u);else if(conn&&conn
 function sendReact(e,to){const me=rxMe();if(role==='host')relayReact(me,e,to,null,false);else if(conn&&conn.open)conn.send({t:'react',e,to});}
 function rxMe(){const o=V&&V.turn>=0?V.seatOwner[V.turn]:null;return o!=null&&isMine(o)?o:myPid}
 function send(a){
-  if(role==='host'){const o=G&&G.seatOwner[G.turn];if(isMine(o))act(o,a)}
+  if(role==='host'){const o=G&&G.seatOwner[G.turn];if(isMine(o)){adMoved();act(o,a)}}
   else if(conn&&conn.open)conn.send({t:'act',a});
   else toast('Not connected — reconnecting…');
 }
@@ -658,7 +660,14 @@ function leave(silent){
 /* ---------- home ---------- */
 function needName(){if(cleanName($('nm').value))return true;const n=$('nm');n.classList.remove('shake');void n.offsetWidth;n.classList.add('shake');n.focus();$('homeErr').textContent='Add your name first';return false}
 /* one tap to a game against the computer: no name, no code */
-$('bQuick').onclick=()=>{if(role)return;$('homeErr').textContent='';store.del('ludo.guest');hostBegin(null);G.level='easy';G.mode='single';G.players.push({id:'b'+Math.random().toString(36).slice(2,8),name:myName()==='Ada'?'Kemi':'Ada',kind:'bot',on:true});startGame()};
+function quickGame(ad){if(role)return;$('homeErr').textContent='';store.del('ludo.guest');hostBegin(null);G.adWait=ad;G.level='easy';G.mode='single';G.players.push({id:'b'+Math.random().toString(36).slice(2,8),name:myName()==='Ada'?'Kemi':'Ada',kind:'bot',on:true});startGame()}
+$('bQuick').onclick=()=>quickGame(false);
+/* came from an ad: open straight into a game against the computer. It counts as started only on the player's first move. */
+function adMoved(){if(!G||!G.adWait)return;G.adWait=false;track('start',{room:code,n:G.players.length,bots:G.players.filter(p=>p.kind==='bot').length,info:'auto'})}
+function adBar(){if($('adBar'))return;const d=document.createElement('div');d.id='adBar';d.innerHTML='<button class="btn" id="adFr">👥 Play with friends</button><a class="btn ghost" href="/">🎮 More games</a>';
+  $('game').insertBefore(d,$('toast'));$('game').classList.add('ad');
+  $('adFr').onclick=async()=>{if(role==='host'&&G&&!G.adWait&&G.phase==='play'&&!await ask({title:'Play with friends?',text:'This game against the computer will end.',buttons:[{label:'Play with friends',cls:'pri',val:1},{label:'Keep playing',val:0}]}))return;
+    if(role)leave();else goto('home');$('homeErr').textContent='';const n=$('nm');n.scrollIntoView({block:'center'});if(!cleanName(n.value))n.focus({preventScroll:true})}}
 $('bCreate').onclick=()=>{if(!needName())return;$('homeErr').textContent='';store.del('ludo.guest');hostBegin(null)};
 $('bJoin').onclick=()=>{const c=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==4){$('homeErr').textContent='Codes are 4 letters';$('code').focus();return}if(!needName())return;$('homeErr').textContent='';guestBegin(c)};
 $('code').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4)});
@@ -1134,6 +1143,11 @@ if(ONLINE){$('nm').value=cleanName(ONLINE.user.name);try{history.replaceState(nu
 {const m=location.search.match(/[?&]join=([A-Za-z0-9]{4})/)||location.hash.match(/^#([A-Za-z0-9]{4})$/);
   if(m){const c=m[1].toUpperCase();$('code').value=c;try{history.replaceState(null,'',location.pathname)}catch{}
     if(cleanName($('nm').value))guestBegin(c);else{$('bQuick').hidden=$('orQuick').hidden=true;$('homeErr').textContent='Add your name, then tap Join';$('nm').focus()}}}
+
+if(window.parent===window&&!ONLINE&&!role&&/^(vid|img)-/.test(new URLSearchParams(location.search).get('ad')||'')&&!/[?&]join=/.test(location.search)&&!location.hash){
+  const h=store.get('ludo.host'),g=store.get('ludo.guest'),fresh=x=>x&&Date.now()-x.t<36e5*24,live=fresh(h)&&h.G&&h.G.phase==='play',solo=live&&h.G.players.slice(1).every(p=>p.kind==='bot');
+  /* a saved game with real people keeps the normal menu, so nobody loses it */
+  if(!fresh(g)&&(!live||solo)){if(solo)hostBegin(h);else quickGame(true);adBar()}}
 
 window.__ludo={leave,guestBegin,get shake(){return{shakeOn,motionOK}},get audio(){return AC&&AC.state},get music(){return M.playing},get G(){return G},get V(){return V},get role(){return role},get code(){return code},act,send,startGame,doRoll,doMove,botPick,TRACK,pos};
 }
